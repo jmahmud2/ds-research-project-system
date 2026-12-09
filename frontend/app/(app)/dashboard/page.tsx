@@ -4,6 +4,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { PageCrumb } from "@/components/PageChrome";
+import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Me } from "@/lib/session";
 
@@ -12,10 +14,11 @@ const STAFF = [
   ["Participating Departments", "Departments professors can belong to.", "Go to Participating Departments", "/staff/departments"],
   ["Programme Management", "Master’s programme names. This system starts with MSDS and MSAIFS.", "Go to Programme Management", "/staff/programmes"],
   ["Course Management", "Course codes. This system starts with DSC6002 and DSC6022.", "Go to Course Management", "/staff/courses"],
-  ["Windows", "Set the academic year and term. Open topic collection, open applications, then archive the term.", "Go to Windows", "/staff/windows"],
-  ["Topics", "Every faculty topic, including topics students cannot see yet.", "Go to Topics", "/staff/topics"],
+  ["Stage Management", "Set the academic year, Sem B or Summer, and start/end dates for entering topics, applying, and accepting groups.", "Go to Stage Management", "/staff/stages"],
+  ["Supervision Quota", "Allocate how many groups each professor may supervise this academic year, and mark professors Active or Inactive.", "Go to Supervision Quota", "/staff/quotas"],
+  ["Topic Management", "Add, upload, show, or hide faculty topics for the current term.", "Go to Topic Management", "/staff/topics"],
   ["Applications", "Every group application this term.", "Go to Applications", "/staff/applications"],
-  ["Accepted groups", "Groups a supervisor accepted, and a place to record a leftover placement.", "Go to Accepted groups", "/staff/accepted"],
+  ["Accepted Groups", "Groups a supervisor accepted, and a place to record a leftover placement.", "Go to Accepted Groups", "/staff/accepted"],
   ["Archives", "Accepted groups stored for each academic year and term.", "Go to Archives", "/staff/archives"],
   ["User Manual Management", "Upload, preview, or replace the Staff, Professor, and Student PDF manuals.", "Go to User Manual Management", "/staff/manuals"],
   ["Email Templates", "Edit the subject and body of the stock emails.", "Go to Email Templates", "/staff/templates"],
@@ -23,17 +26,17 @@ const STAFF = [
 ];
 
 const TEACHER = [
-  ["My topics", "Post topics while topic collection is open, and choose which ones students can see.", "Go to My topics", "/teacher/topics"],
-  ["Inbox", "Accept or reject group applications.", "Go to Inbox", "/teacher/inbox"],
-  ["Accepted", "Groups you are supervising.", "Go to Accepted", "/teacher/accepted"],
-  ["Rejected", "Applications you did not accept.", "Go to Rejected", "/teacher/rejected"],
+  ["Topic Management", "Add or edit your research project topics.", "Go to Topic Management", "/teacher/topics"],
+  ["Select Groups", "Accept or reject group applications.", "Go to Select Groups", "/teacher/inbox"],
+  ["Rejected Groups", "Review applications you rejected.", "Go to Rejected Groups", "/teacher/rejected"],
+  ["Accepted Groups", "See groups you have confirmed.", "Go to Accepted Groups", "/teacher/accepted"],
 ];
 
 const STUDENT = [
-  ["My group", "The leader creates the group by listing member EIDs. DSC6002 is exactly 5. DSC6022 is 4 or 5.", "Go to My group", "/student/group"],
+  ["My Group", "The leader creates the group by listing member EIDs. DSC6002 is exactly 5. DSC6022 is 4 or 5.", "Go to My Group", "/student/group"],
   ["Topics", "Faculty topics you can apply to while applications are open.", "Go to Topics", "/student/topics"],
   ["Apply", "The leader submits one waiting application.", "Go to Apply", "/student/apply"],
-  ["My applications", "See the group’s applications. The leader can withdraw a waiting one.", "Go to My applications", "/student/applications"],
+  ["My Applications", "See the group’s applications. The leader can withdraw a waiting one.", "Go to My Applications", "/student/applications"],
 ];
 
 export default function DashboardPage() {
@@ -62,21 +65,39 @@ function DashboardInner() {
 
   return (
     <div className="flex min-h-0 flex-col">
-      <p className="mb-1 text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]"> {title}</span>
-      </p>
+      <PageCrumb items={[title]} />
       <h1 className="mb-3 text-xl font-semibold lg:text-2xl">{title}</h1>
-      <div className="grid gap-3 md:grid-cols-2">
-        {cards.map(([heading, body, action, href]) => (
-          <section key={href} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-semibold">{heading}</h2>
-            <p className="mt-1 text-sm text-slate-600">{body}</p>
-            <Link href={href} className="mt-3 inline-block text-sm font-medium text-[#0e7490]">
-              {action}
+
+      <ul className="overflow-hidden rounded-xl border border-slate-200 bg-white sm:hidden">
+        {cards.map(([heading, , , href]) => (
+          <li key={href} className="border-t border-slate-100 first:border-t-0">
+            <Link href={href} className="flex items-center justify-between gap-3 px-4 py-3.5 text-slate-800">
+              <span className="font-medium">{heading}</span>
+              <Chevron />
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <div className={`hidden min-h-0 flex-1 gap-3 sm:grid sm:grid-cols-2 ${cards.length >= 8 ? "lg:grid-rows-4" : ""}`}>
+        {cards.map(([heading, copy, action, href]) => (
+          <section key={href} className="flex min-h-0 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 className="text-base font-semibold text-slate-800">{heading}</h2>
+            <p className="mt-1 line-clamp-3 flex-1 text-sm leading-snug text-slate-600">{copy}</p>
+            <Link href={href} className="mt-3">
+              <Button className="px-3 py-1.5">{action}</Button>
             </Link>
           </section>
         ))}
       </div>
     </div>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-[#0e7490]" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M9 6l6 6-6 6" />
+    </svg>
   );
 }

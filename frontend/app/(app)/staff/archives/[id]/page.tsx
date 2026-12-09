@@ -1,10 +1,10 @@
 "use client";
 
 /** One archived term: accepted groups, their members, topic, and supervisor. */
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DownloadButton } from "@/components/DownloadButton";
+import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { api } from "@/lib/api";
 
@@ -38,12 +38,9 @@ export default function ArchiveDetailPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        <Link href="/staff/archives" className="text-[#0e7490]">
-          Archives
-        </Link>
-        {archive ? ` / ${archive.label}` : ""}
-      </p>
+      <PageCrumb
+        items={[{ href: "/staff/archives", label: "Archives" }, archive?.label ?? "Archive"]}
+      />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-semibold">{archive?.label ?? "Archive"}</h1>
         {archive ? (
@@ -69,7 +66,7 @@ export default function ArchiveDetailPage() {
             {rows.length === 0 ? (
               <tr>
                 <td className="px-3 py-8 text-center text-slate-500" colSpan={5}>
-                  No accepted groups were stored for this term
+                  No data available in table
                 </td>
               </tr>
             ) : (

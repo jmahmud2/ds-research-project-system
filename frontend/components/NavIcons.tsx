@@ -60,7 +60,17 @@ export function navIcon(href: string) {
       </Icon>
     );
   }
-  if (href.includes("/window")) {
+  if (href.includes("/quotas")) {
+    return (
+      <Icon>
+        <path d="M8 7h11M8 12h11M8 17h7" />
+        <path d="M4 7h.01M4 12h.01M4 17h.01" />
+        <circle cx="17.5" cy="17.5" r="3" />
+        <path d="M16.4 17.5h2.2M17.5 16.4v2.2" />
+      </Icon>
+    );
+  }
+  if (href.includes("/stages")) {
     return (
       <Icon>
         <rect x="3" y="5" width="18" height="16" rx="2" />

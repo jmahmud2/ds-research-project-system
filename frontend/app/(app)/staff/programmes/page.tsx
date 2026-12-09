@@ -1,8 +1,10 @@
 "use client";
 
 /** Staff Programme Management: add/remove master’s programme names. Cannot delete a name still assigned to a user. */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DeleteIconButton } from "@/components/ActionIcons";
+import { SearchField, ShowingLine, filterBySearch } from "@/components/ListChrome";
+import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { Button, Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -11,6 +13,7 @@ import type { StudyProgramme } from "@/lib/programmes";
 export default function ProgrammeManagementPage() {
   const [rows, setRows] = useState<StudyProgramme[]>([]);
   const [name, setName] = useState("");
+  const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,11 +27,11 @@ export default function ProgrammeManagementPage() {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load programmes"));
   }, []);
 
+  const filtered = useMemo(() => filterBySearch(rows, search, (row) => row.name), [rows, search]);
+
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">Programme Management</span>
-      </p>
+      <PageCrumb items={["Programme Management"]} />
       <div>
         <h1 className="text-2xl font-semibold">Programme Management</h1>
         <p className="mt-1 text-sm text-slate-600">
@@ -68,12 +71,13 @@ export default function ProgrammeManagementPage() {
             className="min-w-0 w-full sm:w-72"
           />
         </label>
-        <Button type="submit" disabled={busy}>
-          Add programme
+        <Button type="submit" disabled={busy} className="bg-[#22c55e] hover:bg-[#16a34a]">
+          Add Programme
         </Button>
       </form>
       {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      <SearchField value={search} onChange={setSearch} />
       <ScrollTable>
         <table className={tableClass}>
           <thead className={tableHeadClass}>
@@ -83,14 +87,14 @@ export default function ProgrammeManagementPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
+            {filtered.length === 0 ? (
               <tr>
                 <td className="px-3 py-8 text-center text-slate-500" colSpan={2}>
                   No data available in table
                 </td>
               </tr>
             ) : (
-              rows.map((row) => (
+              filtered.map((row) => (
                 <tr key={row.id} className="border-t align-middle text-slate-700">
                   <td className="px-3 py-2.5">{row.name}</td>
                   <td className="px-3 py-2.5">
@@ -115,6 +119,7 @@ export default function ProgrammeManagementPage() {
           </tbody>
         </table>
       </ScrollTable>
+      <ShowingLine count={filtered.length} />
     </div>
   );
 }

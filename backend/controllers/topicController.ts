@@ -1,11 +1,14 @@
 /**
- * Faculty topics. Staff see every topic. Professors see and edit their own. Students see visible topics while applications are open.
+ * Faculty topics. Staff see every topic and can add one for a professor. Professors see and edit their own.
+ * Students see visible topics while applications are open.
  */
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { quotaService } from "../services/quotaService.js";
 import { settingsService } from "../services/settingsService.js";
 import { topicService } from "../services/topicService.js";
 import { sessionActor } from "../utils/actor.js";
+import { sendCsv, sendXlsx } from "../utils/export.js";
 
 const topicBody = z.object({
   title: z.string().min(1),
@@ -13,7 +16,27 @@ const topicBody = z.object({
   remarks: z.string().optional().nullable(),
   groupQuota: z.coerce.number().int().min(1),
   visibleToStudents: z.boolean().optional(),
+  ownerEid: z.string().min(1).optional(),
 });
+
+export async function addWindow(req: Request, res: Response) {
+  const actor = sessionActor(req);
+  const datesOpen = await settingsService.topicsOpen();
+  if (!datesOpen) {
+    res.json({ allowed: false, reason: "Professors can add topics while the topic-entry stage is open." });
+    return;
+  }
+  if (!(await quotaService.isTeacherActive(actor.id))) {
+    res.json({ allowed: false, reason: "Your status is inactive for this year, so you cannot add topics." });
+    return;
+  }
+  res.json({ allowed: true });
+}
+
+export async function get(req: Request, res: Response) {
+  const topic = await topicService.get(sessionActor(req), Number(req.params.id));
+  res.json({ topic });
+}
 
 export async function list(req: Request, res: Response) {
   const actor = sessionActor(req);
@@ -31,15 +54,36 @@ export async function list(req: Request, res: Response) {
 }
 
 export async function create(req: Request, res: Response) {
-  const topic = await topicService.create(sessionActor(req).id, topicBody.parse(req.body));
+  const topic = await topicService.create(sessionActor(req), topicBody.parse(req.body));
   res.status(201).json({ topic });
 }
 
 export async function update(req: Request, res: Response) {
-  const topic = await topicService.update(sessionActor(req).id, Number(req.params.id), topicBody.partial().parse(req.body));
+  const topic = await topicService.update(sessionActor(req), Number(req.params.id), topicBody.partial().parse(req.body));
   res.json({ topic });
 }
 
 export async function remove(req: Request, res: Response) {
-  res.json(await topicService.remove(sessionActor(req).id, Number(req.params.id)));
+  res.json(await topicService.remove(sessionActor(req), Number(req.params.id)));
+}
+
+export async function setVisibility(req: Request, res: Response) {
+  const input = z.object({ ids: z.array(z.coerce.number().int()), visible: z.boolean() }).parse(req.body);
+  res.json(await topicService.setVisibility(input.ids, input.visible));
+}
+
+export async function importTopics(req: Request, res: Response) {
+  const text = typeof req.body?.csv === "string" ? req.body.csv : "";
+  res.json(await topicService.importCsv(sessionActor(req), text));
+}
+
+export async function exportTopics(req: Request, res: Response) {
+  const actor = sessionActor(req);
+  const topics = await topicService.list(actor.role === "teacher" ? { ownerId: actor.id } : {});
+  const { headers, rows } = topicService.exportRows(topics);
+  if (req.query.format === "xlsx") {
+    await sendXlsx(res, "topics.xlsx", "Topics", headers, rows);
+    return;
+  }
+  sendCsv(res, "topics.csv", headers, rows);
 }

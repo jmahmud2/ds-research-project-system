@@ -2,6 +2,8 @@
 
 /** Student group. The leader lists member EIDs, including their own. Size follows the course. */
 import { useEffect, useState } from "react";
+import { PageCrumb } from "@/components/PageChrome";
+import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { Button, Input, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Me } from "@/lib/session";
@@ -36,31 +38,58 @@ export default function MyGroupPage() {
   }, []);
 
   const leader = me && group && me.user.id === group.leader.id;
+  const members = group?.members ?? [];
 
   return (
-    <div className="max-w-3xl space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">My group</span>
-      </p>
-      <div>
-        <h1 className="text-2xl font-semibold">My group</h1>
-        <p className="mt-1 text-sm text-slate-600">{sizeHint(me?.user.course)}</p>
-      </div>
-      {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+    <div className="max-w-5xl">
+      <PageCrumb items={["My Group"]} />
+      <h1 className="text-2xl font-semibold">My Group</h1>
+      <p className="mb-4 mt-1 text-sm text-slate-600">{sizeHint(me?.user.course)}</p>
+      {message ? <p className="mb-3 text-sm text-emerald-700">{message}</p> : null}
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+
       {group ? (
-        <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="text-lg font-semibold">{group.name}</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            {group.programme} · {group.course}. Leader {group.leader.name} ({group.leader.eid}).
-          </p>
-          <ul className="mt-3 space-y-1 text-sm">
-            {group.members.map((member) => (
-              <li key={member.id}>
-                {member.name} ({member.eid})
-              </li>
-            ))}
-          </ul>
+        <>
+          <dl className="mb-4 grid gap-2 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-semibold text-slate-500">Group name</dt>
+              <dd className="text-lg">{group.name}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-semibold text-slate-500">Course</dt>
+              <dd className="text-lg">
+                {group.programme} · {group.course}
+              </dd>
+            </div>
+          </dl>
+          <ScrollTable>
+            <table className={tableClass}>
+              <thead className={tableHeadClass}>
+                <tr>
+                  <th className="px-3 py-2.5 text-left">Name</th>
+                  <th className="px-3 py-2.5 text-left">EID</th>
+                  <th className="px-3 py-2.5 text-left">Role</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.length === 0 ? (
+                  <tr>
+                    <td className="px-3 py-8 text-center text-slate-500" colSpan={3}>
+                      No data available in table
+                    </td>
+                  </tr>
+                ) : (
+                  members.map((member) => (
+                    <tr key={member.id} className="border-t text-slate-700">
+                      <td className="px-3 py-2.5">{member.name}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5">{member.eid}</td>
+                      <td className="px-3 py-2.5">{member.id === group.leader.id ? "Leader" : "Member"}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </ScrollTable>
           {leader ? (
             <Button
               className="mt-4"
@@ -77,15 +106,15 @@ export default function MyGroupPage() {
                 }
               }}
             >
-              Remove group
+              Remove Group
             </Button>
           ) : (
             <p className="mt-3 text-sm text-slate-600">Only the leader can apply or remove this group.</p>
           )}
-        </section>
+        </>
       ) : (
         <form
-          className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+          className="max-w-xl space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
@@ -105,12 +134,12 @@ export default function MyGroupPage() {
             }
           }}
         >
-          <label className="block text-sm">
-            <span className="mb-1 block">Group name</span>
+          <label className="block">
+            <span className="mb-1 block text-sm text-slate-700">Group Name:</span>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block">Member EIDs</span>
+          <label className="block">
+            <span className="mb-1 block text-sm text-slate-700">Member EIDs:</span>
             <Textarea
               rows={5}
               value={eids}
@@ -118,8 +147,8 @@ export default function MyGroupPage() {
               onChange={(e) => setEids(e.target.value)}
             />
           </label>
-          <Button type="submit" disabled={busy}>
-            Create group
+          <Button type="submit" disabled={busy} className="bg-[#22c55e] hover:bg-[#16a34a]">
+            Create Group
           </Button>
         </form>
       )}

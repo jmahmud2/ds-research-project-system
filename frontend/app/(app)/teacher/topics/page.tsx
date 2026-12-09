@@ -1,171 +1,235 @@
 "use client";
 
-/** Professor topics. Create and edit only while topic collection is open. */
-import { useEffect, useState } from "react";
-import { Button, Input, Textarea } from "@/components/ui";
+/** Professor Topic Management. Same table chrome as Capstone Project Management; add while topic-entry is open. */
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { DeleteIconButton, EditIconButton } from "@/components/ActionIcons";
+import { DownloadButton } from "@/components/DownloadButton";
+import { ScrollTable, tableClass } from "@/components/ScrollTable";
+import { SelectVisibleButton } from "@/components/SelectVisibleButton";
+import { QuotaCallout } from "@/components/QuotaCallout";
+import { Button, Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import type { QuotaBudget } from "@/lib/quotas";
 import type { Topic } from "@/lib/types";
 
-const empty = { title: "", description: "", remarks: "", groupQuota: "1", visibleToStudents: false };
+type SortKey = "title" | "quota" | "vacancy" | "state";
 
-export default function MyTopicsPage() {
+export default function TeacherTopicsPage() {
+  const router = useRouter();
   const [rows, setRows] = useState<Topic[]>([]);
-  const [form, setForm] = useState(empty);
-  const [editing, setEditing] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<SortKey>("title");
+  const [order, setOrder] = useState<"asc" | "desc">("asc");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [canAdd, setCanAdd] = useState(false);
+  const [budget, setBudget] = useState<QuotaBudget | null>(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
 
   async function load() {
-    const data = await api<{ topics: Topic[] }>("/api/topics");
-    setRows(data.topics);
+    const [topics, window, quota] = await Promise.all([
+      api<{ topics: Topic[] }>("/api/topics"),
+      api<{ allowed: boolean; reason?: string }>("/api/topics/window").catch(() => ({ allowed: false })),
+      api<QuotaBudget>("/api/quotas/me").catch(() => null),
+    ]);
+    setRows(topics.topics);
+    setSelected([]);
+    setCanAdd(window.allowed);
+    setBudget(quota);
   }
 
   useEffect(() => {
-    void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load topics"));
+    void load().catch((err) => setError(err instanceof Error ? err.message : "Unable to load topics"));
   }, []);
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = q ? rows.filter((row) => row.title.toLowerCase().includes(q)) : [...rows];
+    const dir = order === "asc" ? 1 : -1;
+    list.sort((a, b) => {
+      const values: Record<SortKey, string | number> = {
+        title: a.title.toLowerCase(),
+        quota: a.groupQuota,
+        vacancy: a.spotsLeft,
+        state: a.visibleToStudents ? 1 : 0,
+      };
+      const other: Record<SortKey, string | number> = {
+        title: b.title.toLowerCase(),
+        quota: b.groupQuota,
+        vacancy: b.spotsLeft,
+        state: b.visibleToStudents ? 1 : 0,
+      };
+      if (values[sortBy] < other[sortBy]) return -1 * dir;
+      if (values[sortBy] > other[sortBy]) return 1 * dir;
+      return 0;
+    });
+    return list;
+  }, [rows, search, sortBy, order]);
+
+  const allChecked = filtered.length > 0 && filtered.every((row) => selected.includes(row.id));
+
+  function toggleSort(key: SortKey) {
+    if (sortBy === key) setOrder(order === "asc" ? "desc" : "asc");
+    else {
+      setSortBy(key);
+      setOrder("asc");
+    }
+  }
+
+  async function removeIds(ids: number[]) {
+    for (const id of ids) {
+      await api(`/api/topics/${id}`, { method: "DELETE" });
+    }
+    await load();
+  }
+
+  const columns: { key: SortKey; header: string; className: string }[] = [
+    { key: "title", header: "Topic Title", className: "min-w-[16rem]" },
+    { key: "quota", header: "Group Quota", className: "whitespace-nowrap text-center" },
+    { key: "vacancy", header: "Remaining Vacancy", className: "whitespace-nowrap text-center" },
+    { key: "state", header: "State", className: "whitespace-nowrap" },
+  ];
+
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">My topics</span>
+    <div>
+      <h1 className="text-2xl font-semibold">Topic Management</h1>
+      <p className="mb-4 mt-1 text-sm text-slate-600">
+        Add and manage your research project topics. New topics can be added while the topic-entry stage is open.
       </p>
-      <div>
-        <h1 className="text-2xl font-semibold">My topics</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Post a topic while topic collection is open. Group quota is how many groups you will supervise on this topic.
-          Students see the topic only when you mark it visible and applications are open.
-        </p>
-      </div>
-      {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <form
-        className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError("");
-          setMessage("");
-          const body = {
-            title: form.title.trim(),
-            description: form.description.trim(),
-            remarks: form.remarks.trim(),
-            groupQuota: Number(form.groupQuota),
-            visibleToStudents: form.visibleToStudents,
-          };
-          try {
-            if (editing) {
-              await api(`/api/topics/${editing}`, { method: "PATCH", body: JSON.stringify(body) });
-              setMessage("Topic updated.");
-            } else {
-              await api("/api/topics", { method: "POST", body: JSON.stringify(body) });
-              setMessage("Topic posted.");
+      {budget ? (
+        <div className="mb-3">
+          <QuotaCallout>
+            Split your allocated group quota across these topics. Supervision quota: {budget.allocated} allocated ·{" "}
+            {budget.used} assigned to topics · {budget.remaining} remaining.
+          </QuotaCallout>
+        </div>
+      ) : (
+        <div className="mb-3">
+          <QuotaCallout>Split your allocated group quota across these topics.</QuotaCallout>
+        </div>
+      )}
+      {!canAdd ? (
+        <p className="mb-3 text-sm text-red-600">Professors can add topics while the topic-entry stage is open.</p>
+      ) : null}
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SelectVisibleButton
+          count={filtered.length}
+          allChecked={allChecked}
+          onToggle={() => {
+            if (allChecked) setSelected([]);
+            else setSelected(filtered.map((row) => row.id));
+          }}
+        />
+        <Button className="bg-[#22c55e] hover:bg-[#16a34a]" disabled={!canAdd} onClick={() => router.push("/teacher/topics/new")}>
+          Add Topic
+        </Button>
+        <Button
+          variant="danger"
+          className="bg-[#ef5b5b] hover:bg-[#e04848]"
+          onClick={async () => {
+            if (selected.length === 0) {
+              setError("Select at least one topic.");
+              return;
             }
-            setForm(empty);
-            setEditing(null);
-            await load();
-          } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Could not save the topic");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <label className="block text-sm">
-          <span className="mb-1 block">Title</span>
-          <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block">Description</span>
-          <Textarea rows={4} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block">Remarks</span>
-          <Textarea rows={2} value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} />
-        </label>
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="block text-sm">
-            <span className="mb-1 block">Group quota</span>
-            <Input
-              type="number"
-              min={1}
-              value={form.groupQuota}
-              onChange={(e) => setForm({ ...form, groupQuota: e.target.value })}
-              className="w-28"
-            />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.visibleToStudents}
-              onChange={(e) => setForm({ ...form, visibleToStudents: e.target.checked })}
-            />
-            Visible to students
-          </label>
-        </div>
-        <div className="flex gap-2">
-          <Button type="submit" disabled={busy}>
-            {editing ? "Save topic" : "Post topic"}
-          </Button>
-          {editing ? (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                setEditing(null);
-                setForm(empty);
-              }}
-            >
-              Cancel
-            </Button>
-          ) : null}
-        </div>
-      </form>
-      <div className="space-y-3">
-        {rows.length === 0 ? <p className="text-sm text-slate-500">You have not posted a topic yet.</p> : null}
-        {rows.map((row) => (
-          <article key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">
-            <h2 className="font-semibold">{row.title}</h2>
-            <p className="mt-1 text-sm text-slate-600">{row.description}</p>
-            <p className="mt-2 text-xs text-slate-500">
-              Quota {row.groupQuota}. {row.acceptedCount} accepted, {row.pendingCount} waiting.{" "}
-              {row.visibleToStudents ? "Visible to students." : "Hidden from students."}
-            </p>
-            <div className="mt-3 flex gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setEditing(row.id);
-                  setForm({
-                    title: row.title,
-                    description: row.description,
-                    remarks: row.remarks ?? "",
-                    groupQuota: String(row.groupQuota),
-                    visibleToStudents: row.visibleToStudents,
-                  });
-                }}
-              >
-                Edit
-              </Button>
-              <Button
-                variant="danger"
-                onClick={async () => {
-                  if (!confirm(`Remove “${row.title}”?`)) return;
-                  setError("");
-                  try {
-                    await api(`/api/topics/${row.id}`, { method: "DELETE" });
-                    await load();
-                  } catch (err) {
-                    setError(err instanceof ApiError ? err.message : "Could not remove the topic");
-                  }
-                }}
-              >
-                Remove
-              </Button>
-            </div>
-          </article>
-        ))}
+            if (!confirm(`Delete ${selected.length} topic(s)?`)) return;
+            setError("");
+            try {
+              await removeIds(selected);
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : "Could not delete topics");
+            }
+          }}
+        >
+          Delete
+        </Button>
+        <DownloadButton
+          label="Download"
+          csv={{ path: "/api/topics/export?format=csv", filename: "topics.csv" }}
+          xlsx={{ path: "/api/topics/export?format=xlsx", filename: "topics.xlsx" }}
+        />
       </div>
+      <div className="mb-3 flex justify-end">
+        <label className="flex items-center gap-2 text-sm">
+          Search:
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} className="min-w-0 flex-1 sm:w-56" />
+        </label>
+      </div>
+      <ScrollTable>
+        <table className={tableClass}>
+          <thead className="bg-[#ecfeff] text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <tr className="align-middle">
+              <th className="w-10 px-3 py-3">
+                <input
+                  type="checkbox"
+                  checked={allChecked}
+                  onChange={() => {
+                    if (allChecked) setSelected([]);
+                    else setSelected(filtered.map((row) => row.id));
+                  }}
+                />
+              </th>
+              {columns.map((col) => (
+                <th key={col.key} className={`px-3 py-3 ${col.className}`}>
+                  <button type="button" className="uppercase" onClick={() => toggleSort(col.key)}>
+                    {col.header}
+                    {sortBy === col.key ? (order === "desc" ? " ↓" : " ↑") : ""}
+                  </button>
+                </th>
+              ))}
+              <th className="whitespace-nowrap px-3 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr>
+                <td className="px-3 py-8 text-center text-slate-500" colSpan={6}>
+                  No data available in table
+                </td>
+              </tr>
+            ) : (
+              filtered.map((row) => (
+                <tr key={row.id} className="border-t align-middle text-slate-700">
+                  <td className="px-3 py-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(row.id)}
+                      onChange={() =>
+                        setSelected((current) =>
+                          current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id],
+                        )
+                      }
+                    />
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{row.title}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-center">{row.groupQuota}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-center">{row.spotsLeft}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{row.visibleToStudents ? "Show" : "Hide"}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">
+                    <div className="flex justify-end gap-1.5">
+                      <EditIconButton href={`/teacher/topics/${row.id}/edit`} />
+                      <DeleteIconButton
+                        onClick={async () => {
+                          if (!confirm(`Delete ${row.title}?`)) return;
+                          setError("");
+                          try {
+                            await removeIds([row.id]);
+                          } catch (err) {
+                            setError(err instanceof ApiError ? err.message : "Could not delete the topic");
+                          }
+                        }}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </ScrollTable>
+      <p className="mt-3 text-sm text-slate-400">
+        Showing {filtered.length === 0 ? 0 : 1} to {filtered.length} of {filtered.length} entries
+      </p>
     </div>
   );
 }

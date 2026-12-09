@@ -1,7 +1,7 @@
 /**
  * Demo users for the laptop (not live campus accounts).
  * Staff/professor password = EID. Student password = SID.
- * Five MSDS students on DSC6002 and four MSAIFS students on DSC6022.
+ * Four MSDS students on DSC6002 (plus any students staff add by hand, such as jmahmud3).
  */
 import "dotenv/config";
 import { prisma } from "../database/index.js";
@@ -82,11 +82,10 @@ async function main() {
   });
 
   const msds = [
-    ["mlwong8", "50000001", "Mei Ling", "WONG"],
-    ["tmchan7", "50000002", "Tai Man", "CHAN"],
-    ["sycheung3", "50000003", "Siu Yan", "CHEUNG"],
-    ["kaho9", "50000004", "Ka Ho", "HO"],
-    ["wlau6", "50000005", "Wing", "LAU"],
+    ["wklam2", "50000021", "Wai Keung", "LAM"],
+    ["pstse8", "50000022", "Pui Shan", "TSE"],
+    ["ckleung4", "50000023", "Chun Kit", "LEUNG"],
+    ["kyma6", "50000024", "Ka Yan", "MA"],
   ] as const;
   for (const [eid, studentId, firstName, lastName] of msds) {
     await upsertUser({
@@ -98,25 +97,6 @@ async function main() {
       role: "student",
       programme: "MSDS",
       course: "DSC6002",
-    });
-  }
-
-  const msaifs = [
-    ["mli29", "50000006", "Mei", "LI"],
-    ["cyip4", "50000007", "Chi", "YIP"],
-    ["pkwok2", "50000008", "Pak", "KWOK"],
-    ["hng5", "50000009", "Hoi", "NG"],
-  ] as const;
-  for (const [eid, studentId, firstName, lastName] of msaifs) {
-    await upsertUser({
-      eid,
-      studentId,
-      email: `${eid}@example.edu`,
-      firstName,
-      lastName,
-      role: "student",
-      programme: "MSAIFS",
-      course: "DSC6022",
     });
   }
 
@@ -154,7 +134,7 @@ async function main() {
     });
   }
 
-  console.log("Seeded demo users. Staff dsstaff / dsstaff. Professor jmahmud / jmahmud. Student mlwong8 / 50000001.");
+  console.log("Seeded demo users. Staff dsstaff / dsstaff. Professor jmahmud / jmahmud. Student wklam2 / 50000021.");
 }
 
 main()

@@ -3,6 +3,7 @@
 /** Change password: New + Re-type only. No complexity rule. */
 import Link from "next/link";
 import { useState } from "react";
+import { PageCrumb } from "@/components/PageChrome";
 import { Button, Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { withBasePath } from "@/lib/basePath";
@@ -16,13 +17,7 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="max-w-5xl">
-      <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium text-slate-800">DS Research Project System</span>
-        <span className="text-slate-300">|</span>
-        <Link href="/account/password" className="text-[#0e7490]">
-          Change password
-        </Link>
-      </nav>
+      <PageCrumb items={["Change Password"]} />
       <h1 className="text-2xl font-semibold">Change Password</h1>
       <p className="mt-1 text-sm text-slate-600">
         Type a new password, then type it again. You can skip this and keep using your current password.

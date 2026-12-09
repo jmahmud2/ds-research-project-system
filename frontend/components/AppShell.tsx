@@ -20,10 +20,11 @@ const NAV = {
     ["Participating Departments", "/staff/departments"],
     ["Programme Management", "/staff/programmes"],
     ["Course Management", "/staff/courses"],
-    ["Windows", "/staff/windows"],
-    ["Topics", "/staff/topics"],
+    ["Stage Management", "/staff/stages"],
+    ["Supervision Quota", "/staff/quotas"],
+    ["Topic Management", "/staff/topics"],
     ["Applications", "/staff/applications"],
-    ["Accepted groups", "/staff/accepted"],
+    ["Accepted Groups", "/staff/accepted"],
     ["Archives", "/staff/archives"],
     ["User Manual Management", "/staff/manuals"],
     ["Email Templates", "/staff/templates"],
@@ -31,19 +32,25 @@ const NAV = {
   ],
   teacher: [
     ["Dashboard", "/dashboard"],
-    ["My topics", "/teacher/topics"],
-    ["Inbox", "/teacher/inbox"],
-    ["Rejected", "/teacher/rejected"],
-    ["Accepted", "/teacher/accepted"],
+    ["Topic Management", "/teacher/topics"],
+    ["Select Groups", "/teacher/inbox"],
+    ["Rejected Groups", "/teacher/rejected"],
+    ["Accepted Groups", "/teacher/accepted"],
   ],
   student: [
     ["Dashboard", "/dashboard"],
-    ["My group", "/student/group"],
+    ["My Group", "/student/group"],
     ["Topics", "/student/topics"],
     ["Apply", "/student/apply"],
-    ["My applications", "/student/applications"],
+    ["My Applications", "/student/applications"],
   ],
 };
+
+/** Closed-stage copy. Also unmangles hosts that turned "NEXT STAGE" into "NEXT_PUBLIC_". */
+function displayBannerMessage(message: string) {
+  if (/NEXT_PUBLIC_/.test(message)) return "The next stage is not yet ready";
+  return message;
+}
 
 function headerName(user: SessionPerson) {
   return user.role === "teacher"
@@ -164,7 +171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <p className={`min-w-0 truncate text-sm ${me.banner.ready ? "text-slate-700" : "text-red-600"}`}>
               <span className="hidden sm:inline">DS Research Project System </span>
-              {me.banner.message}
+              {displayBannerMessage(me.banner.message)}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 text-sm lg:gap-3">

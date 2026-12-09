@@ -41,6 +41,21 @@ export async function reject(req: Request, res: Response) {
   res.json({ application });
 }
 
+export async function reaccept(req: Request, res: Response) {
+  const application = await applicationService.reaccept(sessionActor(req).id, Number(req.params.id));
+  res.json({ application });
+}
+
+export async function exportAccepted(req: Request, res: Response) {
+  const applications = await applicationService.forTeacher(sessionActor(req).id, "accepted");
+  const { headers, rows } = applicationService.exportRows(applications);
+  if (req.query.format === "xlsx") {
+    await sendXlsx(res, "accepted-groups.xlsx", "Accepted", headers, rows);
+    return;
+  }
+  sendCsv(res, "accepted-groups.csv", headers, rows);
+}
+
 export async function staffList(_req: Request, res: Response) {
   res.json({ applications: await applicationService.staffList() });
 }

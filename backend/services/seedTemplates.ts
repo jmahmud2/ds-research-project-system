@@ -149,6 +149,26 @@ Department of Data Science
 City University of Hong Kong
 `,
   },
+  {
+    name: TemplateName.teacherQuotaAllocated,
+    subject: "Your research project group quota for {year_label}",
+    body: `Dear {name},
+
+Staff have allocated your supervision quota for academic year {year_label}.
+
+Allocated groups: {allocated}
+
+This is the total number of groups you may supervise across all of your topics in Sem B and Summer. Please log in to Topic Management and set each topic’s group quota so the sum does not exceed this allowance.
+
+Log in here: {system_link}
+
+The user manual for your role is attached.
+
+Regards,
+Department of Data Science
+City University of Hong Kong
+`,
+  },
 ];
 
 const RETIRED = [

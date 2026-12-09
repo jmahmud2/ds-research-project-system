@@ -11,6 +11,7 @@ import { personDisplayName, teacherDisplayName } from "../utils/names.js";
 import { TemplateName } from "../utils/templateNames.js";
 import { membersText, shapeGroup } from "./groupService.js";
 import { notifyUser } from "./notify.js";
+import { quotaService } from "./quotaService.js";
 import { settingsService } from "./settingsService.js";
 
 const include = {
@@ -217,11 +218,15 @@ export const applicationService = {
   },
 
   async accept(teacherId: number, applicationId: number) {
+    if (!(await settingsService.selectOpen())) {
+      throw new AppError(400, "The accept/reject stage is not open today. Ask staff to set those dates.", "SELECT_CLOSED");
+    }
     const existing = await prisma.application.findFirst({
       where: { id: applicationId, status: "pending", topic: { ownerId: teacherId } },
       include,
     });
     if (!existing) throw new AppError(404, "Application not found.", "NOT_FOUND");
+    await quotaService.assertCanAcceptGroup(teacherId);
     const result = await decideAccept(existing, false);
     await notifyMembers(TemplateName.applicationAccepted, result.accepted);
     await notifyWithdrawnOwners(result.withdrawn, result.accepted.topic.title);
@@ -229,6 +234,9 @@ export const applicationService = {
   },
 
   async reject(teacherId: number, applicationId: number) {
+    if (!(await settingsService.selectOpen())) {
+      throw new AppError(400, "The accept/reject stage is not open today. Ask staff to set those dates.", "SELECT_CLOSED");
+    }
     const existing = await prisma.application.findFirst({
       where: { id: applicationId, status: "pending", topic: { ownerId: teacherId } },
       include,
@@ -240,6 +248,23 @@ export const applicationService = {
       include,
     });
     await notifyMembers(TemplateName.applicationRejected, updated);
+    return shapeApplication(updated);
+  },
+
+  async reaccept(teacherId: number, applicationId: number) {
+    if (!(await settingsService.selectOpen())) {
+      throw new AppError(400, "The accept/reject stage is not open today. Ask staff to set those dates.", "SELECT_CLOSED");
+    }
+    const existing = await prisma.application.findFirst({
+      where: { id: applicationId, status: "rejected", topic: { ownerId: teacherId } },
+      include,
+    });
+    if (!existing) throw new AppError(404, "Application not found.", "NOT_FOUND");
+    const updated = await prisma.application.update({
+      where: { id: applicationId },
+      data: { status: "pending", decidedAt: null },
+      include,
+    });
     return shapeApplication(updated);
   },
 
@@ -257,6 +282,7 @@ export const applicationService = {
     if (placed) throw new AppError(400, "This group is already placed.", "ALREADY_PLACED");
     const topic = await prisma.topic.findUnique({ where: { id: topicId } });
     if (!topic) throw new AppError(404, "Topic not found.", "NOT_FOUND");
+    await quotaService.assertCanAcceptGroup(topic.ownerId);
 
     const same = await prisma.application.findFirst({
       where: { groupId, topicId, status: "pending" },

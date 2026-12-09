@@ -3,6 +3,7 @@
 /** Staff Email Log. Role comes from the recipient User row when known. */
 import { useEffect, useMemo, useState } from "react";
 import { DownloadButton } from "@/components/DownloadButton";
+import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
 import { Button, Input, Select } from "@/components/ui";
@@ -122,10 +123,8 @@ export default function LogsPage() {
 
   return (
     <div className="w-full min-w-0">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">Email Log</span>
-      </p>
-      <h1 className="mt-1 text-2xl font-semibold">Email Log</h1>
+      <PageCrumb items={["Email Log"]} />
+      <h1 className="text-2xl font-semibold">Email Log</h1>
       <p className="mt-1 text-sm text-slate-600">
         This page displays recent email notifications. If any emails failed, select them, then click Resend Emails.
       </p>
@@ -160,7 +159,7 @@ export default function LogsPage() {
             }
           }}
         >
-          Send test email
+          Send Test Email
         </Button>
         <Button
           disabled={busy}

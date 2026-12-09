@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DeleteIconButton, EditIconButton, MailIconButton } from "@/components/ActionIcons";
+import { PageCrumb } from "@/components/PageChrome";
 import { DownloadButton } from "@/components/DownloadButton";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
@@ -211,9 +212,7 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">User Management</span>
-      </p>
+      <PageCrumb items={["User Management"]} />
       <div>
         <h1 className="text-2xl font-semibold">User Management</h1>
         <p className="mt-1 text-sm text-slate-600">

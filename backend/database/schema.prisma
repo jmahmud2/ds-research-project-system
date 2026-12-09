@@ -34,6 +34,12 @@ enum EmailStatus {
   failed
 }
 
+/// Whether a professor is taking groups this academic year.
+enum TeacherStatus {
+  active
+  inactive
+}
+
 /// EID is the login. Students also have SID (their default password). Programme and course are catalog strings, not FKs.
 model User {
   id                 Int       @id @default(autoincrement())
@@ -57,6 +63,7 @@ model User {
   topicsOwned        Topic[]        @relation("TopicOwner")
   groupsLed          ProjectGroup[] @relation("GroupLeader")
   groupMemberships   GroupMember[]
+  quotas             TeacherQuota[]
 }
 
 /// Master's programmes that use this system. Staff add names on Programme Management.
@@ -80,10 +87,33 @@ model ParticipatingDepartment {
   createdAt DateTime @default(now())
 }
 
-/// Staff-controlled flags. Live year: cycle.academicYear. Live term: cycle.term. Windows: window.topics, window.applications.
+/// Staff-controlled flags. Live year: cycle.academicYear. Live term: cycle.term.
 model Setting {
   key   String @id @db.VarChar(64)
   value String @db.VarChar(255)
+}
+
+/// One-term catalogue, like Capstone stages but without extra rounds. Dates are calendar days.
+model Stage {
+  id          Int       @id @default(autoincrement())
+  code        String    @unique @db.VarChar(64)
+  description String    @db.VarChar(255)
+  sortOrder   Int       @default(0)
+  startDate   DateTime?
+  endDate     DateTime?
+}
+
+/// How many groups a professor may take this academic year (Sem B and Summer). Used is the sum of topic groupQuota.
+model TeacherQuota {
+  id            Int           @id @default(autoincrement())
+  academicYear  String        @db.VarChar(16)
+  teacherId     Int
+  allocated     Int           @default(0)
+  status        TeacherStatus @default(active)
+  teacher       User          @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([academicYear, teacherId])
+  @@index([teacherId])
 }
 
 /// Faculty topic. A professor posts it while topic collection is open. groupQuota is how many groups they will take.

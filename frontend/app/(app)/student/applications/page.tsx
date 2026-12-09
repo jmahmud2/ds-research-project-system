@@ -3,6 +3,7 @@
 /** Applications for the signed-in student’s group. The leader can withdraw a waiting one. */
 import { useEffect, useState } from "react";
 import { ApplicationTable } from "@/components/ApplicationTable";
+import { PageCrumb } from "@/components/PageChrome";
 import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Me } from "@/lib/session";
@@ -28,11 +29,9 @@ export default function MyApplicationsPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">My applications</span>
-      </p>
+      <PageCrumb items={["My Applications"]} />
       <div>
-        <h1 className="text-2xl font-semibold">My applications</h1>
+        <h1 className="text-2xl font-semibold">My Applications</h1>
         <p className="mt-1 text-sm text-slate-600">
           Your group’s applications. The leader can withdraw a waiting application and then apply to another topic.
         </p>
@@ -40,7 +39,6 @@ export default function MyApplicationsPage() {
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <ApplicationTable
         rows={rows}
-        empty="No applications yet"
         actions={(row) =>
           row.status === "pending" && me && row.group.leader.id === me.user.id ? (
             <Button
@@ -55,7 +53,7 @@ export default function MyApplicationsPage() {
                 }
               }}
             >
-              Withdraw
+              Withdraw Application
             </Button>
           ) : null
         }

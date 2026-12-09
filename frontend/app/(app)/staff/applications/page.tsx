@@ -3,6 +3,7 @@
 /** Staff list of every group application. */
 import { useEffect, useState } from "react";
 import { ApplicationTable } from "@/components/ApplicationTable";
+import { PageCrumb } from "@/components/PageChrome";
 import { api } from "@/lib/api";
 import type { Application } from "@/lib/types";
 
@@ -18,9 +19,7 @@ export default function StaffApplicationsPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">Applications</span>
-      </p>
+      <PageCrumb items={["Applications"]} />
       <div>
         <h1 className="text-2xl font-semibold">Applications</h1>
         <p className="mt-1 text-sm text-slate-600">
@@ -28,7 +27,7 @@ export default function StaffApplicationsPage() {
         </p>
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <ApplicationTable rows={rows} empty="No applications yet" />
+      <ApplicationTable rows={rows} />
     </div>
   );
 }

@@ -16,4 +16,4 @@ export function ScrollTable({ children }: { children: ReactNode }) {
 
 export const tableClass = "w-full text-left text-sm";
 export const tableHeadClass =
-  "bg-[#ecfeff] text-[11px] font-semibold uppercase tracking-wide text-slate-600";
+  "bg-[#ecfeff] text-[11px] font-semibold uppercase tracking-wide text-slate-500";

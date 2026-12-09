@@ -1,0 +1,34 @@
+/** Catalogue stages for one term. Open/closed is by calendar day in local time, like Capstone. */
+import { AppError } from "./errors.js";
+
+export const StageCode = {
+  TEACHER_ENTER_TOPICS: "teacher_enter_topics",
+  STUDENT_APPLY: "student_apply",
+  TEACHER_SELECT: "teacher_select",
+} as const;
+
+export const STAGE_TEMPLATES = [
+  { code: StageCode.TEACHER_ENTER_TOPICS, description: "Professors enter research project topics", sortOrder: 1 },
+  { code: StageCode.STUDENT_APPLY, description: "Students form groups and apply to a topic", sortOrder: 2 },
+  { code: StageCode.TEACHER_SELECT, description: "Professors accept or reject groups", sortOrder: 3 },
+] as const;
+
+function localYmd(date: Date) {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+}
+
+/** A 9/12–9/12 window is open all of that local day. */
+export function isStageOpenOn(stage: { startDate: Date | null; endDate: Date | null }, now = new Date()) {
+  if (!stage.startDate || !stage.endDate) return false;
+  const today = localYmd(now);
+  return localYmd(stage.startDate) <= today && today <= localYmd(stage.endDate);
+}
+
+export function parseDateInput(value: string, boundary: "start" | "end") {
+  const [year, month, day] = String(value ?? "").split("-").map(Number);
+  if (!year || !month || !day) {
+    throw new AppError(400, "Date looks like 2026-12-09.", "BAD_DATE");
+  }
+  if (boundary === "end") return new Date(year, month - 1, day, 23, 59, 59, 999);
+  return new Date(year, month - 1, day, 0, 0, 0, 0);
+}

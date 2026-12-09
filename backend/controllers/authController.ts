@@ -12,6 +12,7 @@ import { assertAuthLimit, clearAuthFailures, clientIp, recordAuthFailure } from 
 import { AppError } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { SESSION_COOKIE_NAME, sessionCookiePath } from "../utils/publicPath.js";
+import { formatAcademicYear } from "../utils/term.js";
 
 function sessionFields(user: {
   id: number;
@@ -47,7 +48,7 @@ async function banner(role?: Role, userId?: number) {
     if (!windows.applicationsOpen) {
       return {
         message: windows.yearReady
-          ? `Applications are closed for ${windows.academicYear} ${windows.termLabel}. You can still see your group.`
+          ? `The application stage is closed for ${formatAcademicYear(windows.academicYear)} ${windows.termLabel}. You can still see your group.`
           : "Applications are closed. You can still see your group.",
         ready: false,
       };
@@ -59,19 +60,24 @@ async function banner(role?: Role, userId?: number) {
   }
   if (role === "teacher") {
     const parts = [
-      windows.topicsOpen ? "Topic collection is open." : "Topic collection is closed.",
-      windows.applicationsOpen ? "Students may apply to visible topics." : "Applications are closed.",
+      windows.topicsOpen ? "The topic-entry stage is open." : "The topic-entry stage is closed.",
+      windows.applicationsOpen ? "Groups may apply today." : "The application stage is closed.",
+      windows.selectOpen ? "You may accept or reject groups today." : "The accept/reject stage is closed.",
     ];
     return { message: parts.join(" "), ready: true };
   }
   if (!windows.yearReady) {
-    return { message: "Set the academic year and term on Windows. Both windows start closed.", ready: true };
+    return { message: "Set the academic year, term, and stage dates on Stage Management.", ready: true };
   }
-  const open = [windows.topicsOpen ? "topic collection" : "", windows.applicationsOpen ? "applications" : ""].filter(Boolean);
+  const open = [
+    windows.topicsOpen ? "topic entry" : "",
+    windows.applicationsOpen ? "applications" : "",
+    windows.selectOpen ? "accept/reject" : "",
+  ].filter(Boolean);
   return {
     message: open.length
-      ? `${windows.academicYear} ${windows.termLabel}: ${open.join(" and ")} open.`
-      : `${windows.academicYear} ${windows.termLabel}. Topic collection and applications are closed.`,
+      ? `${formatAcademicYear(windows.academicYear)} ${windows.termLabel}: ${open.join(", ")} open today.`
+      : `${formatAcademicYear(windows.academicYear)} ${windows.termLabel}. No stage is open today.`,
     ready: true,
   };
 }

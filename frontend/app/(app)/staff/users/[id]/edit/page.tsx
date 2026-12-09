@@ -1,9 +1,9 @@
 "use client";
 
 /** Edit one account. Programme and course are independent dropdowns from the staff catalogs. */
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageCrumb } from "@/components/PageChrome";
 import { Button, Input, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { StudyCourse } from "@/lib/courses";
@@ -58,15 +58,7 @@ export default function EditUserPage() {
 
   return (
     <div className="max-w-3xl">
-      <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium text-slate-800">DS Research Project System</span>
-        <span className="text-slate-300">|</span>
-        <Link href="/staff/users" className="text-[#0e7490]">
-          User Management
-        </Link>
-        <span className="text-slate-400">&gt;</span>
-        <span className="text-[#0e7490]">Edit User</span>
-      </nav>
+      <PageCrumb items={[{ href: "/staff/users", label: "User Management" }, "Edit User"]} />
       <h1 className="text-2xl font-semibold">Edit User</h1>
       <form
         className="mt-4 grid gap-3 md:grid-cols-2"

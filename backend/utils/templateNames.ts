@@ -9,6 +9,7 @@ export const TemplateName = {
   applicationRejected: "Application Rejected",
   applicationWithdrawn: "Application Withdrawn After Accept",
   applicationsWindowOpen: "Applications Window Open",
+  teacherQuotaAllocated: "Supervision Quota Allocated",
 } as const;
 
 const LEGACY: Record<string, string> = {

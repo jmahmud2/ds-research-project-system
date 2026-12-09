@@ -12,7 +12,7 @@ export function Button({
   const colors = {
     primary: "bg-[#0e7490] hover:bg-[#155e75] text-white",
     secondary: "bg-white border text-slate-700 hover:bg-slate-50",
-    danger: "bg-red-600 hover:bg-red-700 text-white",
+    danger: "bg-[#ef5b5b] hover:bg-[#e04848] text-white",
     success: "bg-emerald-600 hover:bg-emerald-700 text-white",
   };
   return (

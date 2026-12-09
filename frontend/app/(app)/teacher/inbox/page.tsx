@@ -3,6 +3,7 @@
 /** Waiting group applications for this professor's topics. */
 import { useEffect, useState } from "react";
 import { ApplicationTable } from "@/components/ApplicationTable";
+import { PageCrumb } from "@/components/PageChrome";
 import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Application } from "@/lib/types";
@@ -22,11 +23,9 @@ export default function InboxPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">Inbox</span>
-      </p>
+      <PageCrumb items={["Select Groups"]} />
       <div>
-        <h1 className="text-2xl font-semibold">Inbox</h1>
+        <h1 className="text-2xl font-semibold">Select Groups</h1>
         <p className="mt-1 text-sm text-slate-600">
           Groups waiting for a decision on your topics. Accepting a group uses one place in that topic’s quota and
           withdraws their other waiting applications.
@@ -35,7 +34,6 @@ export default function InboxPage() {
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <ApplicationTable
         rows={rows}
-        empty="No waiting applications"
         actions={(row) => (
           <div className="flex gap-2">
             <Button

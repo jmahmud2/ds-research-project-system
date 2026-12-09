@@ -1,13 +1,13 @@
 /**
  * One archive row per academic year and term. Snapshots accepted groups, then clears live topics,
- * groups, and applications and resets Windows (year unset, both windows closed).
+ * groups, and applications and resets Stage Management (year unset, stage dates cleared).
  */
 import type { Term } from "@prisma/client";
 import { prisma } from "../database/index.js";
 import { AppError } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { personDisplayName, teacherDisplayName } from "../utils/names.js";
-import { termLabel } from "../utils/term.js";
+import { formatAcademicYear, termLabel } from "../utils/term.js";
 import { membersText } from "./groupService.js";
 import { settingsService } from "./settingsService.js";
 
@@ -129,10 +129,10 @@ export const archiveService = {
   async create() {
     const windows = await settingsService.getWindows();
     if (!windows.yearReady || !windows.term) {
-      throw new AppError(400, "Set the academic year and term on Windows before archiving.", "YEAR_REQUIRED");
+      throw new AppError(400, "Set the academic year and term on Stage Management before archiving.", "YEAR_REQUIRED");
     }
-    if (windows.topicsOpen || windows.applicationsOpen) {
-      throw new AppError(400, "Close topic collection and applications before archiving this term.", "WINDOW_OPEN");
+    if (windows.topicsOpen || windows.applicationsOpen || windows.selectOpen) {
+      throw new AppError(400, "No stage can be open today. Edit the end dates, then archive this term.", "WINDOW_OPEN");
     }
     const duplicate = await prisma.archive.findFirst({
       where: { academicYear: windows.academicYear, term: windows.term },
@@ -140,7 +140,7 @@ export const archiveService = {
     if (duplicate) {
       throw new AppError(
         400,
-        `${windows.academicYear} ${windows.termLabel} is already archived.`,
+        `${formatAcademicYear(windows.academicYear)} ${windows.termLabel} is already archived.`,
         "DUPLICATE_TERM",
       );
     }

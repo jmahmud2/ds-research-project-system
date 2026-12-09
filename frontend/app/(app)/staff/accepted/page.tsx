@@ -3,6 +3,7 @@
 /** Accepted groups, plus a staff leftover placement that does not email the professor. */
 import { useEffect, useState } from "react";
 import { ApplicationTable } from "@/components/ApplicationTable";
+import { PageCrumb } from "@/components/PageChrome";
 import { DownloadButton } from "@/components/DownloadButton";
 import { Button, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -37,12 +38,10 @@ export default function AcceptedGroupsPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">Accepted groups</span>
-      </p>
+      <PageCrumb items={["Accepted Groups"]} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Accepted groups</h1>
+          <h1 className="text-2xl font-semibold">Accepted Groups</h1>
           <p className="mt-1 text-sm text-slate-600">
             Groups a supervisor has accepted. You can also record a leftover placement. That professor is not emailed.
           </p>
@@ -80,7 +79,7 @@ export default function AcceptedGroupsPage() {
         }}
       >
         <label className="block text-sm">
-          <span className="mb-1 block text-slate-700">Group not yet placed</span>
+          <span className="mb-1 block text-slate-700">Group Not Yet Placed:</span>
           <Select
             value={groupId}
             onChange={setGroupId}
@@ -89,7 +88,7 @@ export default function AcceptedGroupsPage() {
           />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block text-slate-700">Topic</span>
+          <span className="mb-1 block text-slate-700">Topic:</span>
           <Select
             value={topicId}
             onChange={setTopicId}
@@ -98,10 +97,10 @@ export default function AcceptedGroupsPage() {
           />
         </label>
         <Button type="submit" disabled={busy || !groups.length || !topics.length}>
-          Record placement
+          Record Placement
         </Button>
       </form>
-      <ApplicationTable rows={rows} empty="No accepted groups yet" />
+      <ApplicationTable rows={rows} />
     </div>
   );
 }

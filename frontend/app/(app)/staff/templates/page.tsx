@@ -4,8 +4,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DeleteIconButton, EditIconButton } from "@/components/ActionIcons";
+import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
-import { Button, Input } from "@/components/ui";
+import { SearchField, ShowingLine } from "@/components/ListChrome";
+import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 
 type Template = { id: number; name: string; subject: string; body: string };
@@ -31,9 +33,7 @@ export default function TemplatesPage() {
 
   return (
     <div className="max-w-6xl">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">Email Templates</span>
-      </p>
+      <PageCrumb items={["Email Templates"]} />
       <h1 className="mt-1 text-2xl font-semibold">Email Templates</h1>
       <p className="mt-1 text-sm text-slate-600">
         On this page, you can modify the subject and body of email templates, utilizing the provided parameters to
@@ -43,12 +43,7 @@ export default function TemplatesPage() {
         <Button onClick={() => router.push("/staff/templates/new")}>Add Template</Button>
       </div>
       {message ? <p className="mb-3 text-sm text-red-600">{message}</p> : null}
-      <div className="mb-3 flex justify-end">
-        <label className="flex min-w-0 w-full items-center gap-2 text-sm sm:w-auto">
-          Search:
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} className="min-w-0 flex-1 sm:w-56" />
-        </label>
-      </div>
+      <SearchField value={search} onChange={setSearch} />
       <ScrollTable>
         <table className={tableClass}>
           <thead className={tableHeadClass}>
@@ -92,6 +87,7 @@ export default function TemplatesPage() {
           </tbody>
         </table>
       </ScrollTable>
+      <ShowingLine count={filtered.length} />
     </div>
   );
 }

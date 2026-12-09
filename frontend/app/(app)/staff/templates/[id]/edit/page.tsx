@@ -1,9 +1,9 @@
 "use client";
 
 /** Edit subject/body. Stock templates are overwritten from seedTemplates.ts on the next API restart. */
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageCrumb } from "@/components/PageChrome";
 import { Button, Input, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ParameterBox } from "@/components/ParameterBox";
@@ -33,15 +33,7 @@ export default function EditTemplatePage() {
 
   return (
     <div className="max-w-5xl">
-      <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium text-slate-800">DS Research Project System</span>
-        <span className="text-slate-300">|</span>
-        <Link href="/staff/templates" className="text-[#0e7490]">
-          Email Templates Management
-        </Link>
-        <span className="text-slate-400">&gt;</span>
-        <span className="text-[#0e7490]">Edit Template</span>
-      </nav>
+      <PageCrumb items={[{ href: "/staff/templates", label: "Email Templates" }, "Edit Template"]} />
       <h1 className="text-2xl font-semibold">Edit Template</h1>
       <form
         className="mt-4 space-y-4"

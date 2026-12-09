@@ -10,6 +10,7 @@ import * as archiveController from "../controllers/archiveController.js";
 import * as applicationController from "../controllers/applicationController.js";
 import * as groupController from "../controllers/groupController.js";
 import * as topicController from "../controllers/topicController.js";
+import * as quotaController from "../controllers/quotaController.js";
 import * as windowController from "../controllers/windowController.js";
 import * as userController from "../controllers/userController.js";
 import * as departmentController from "../controllers/departmentController.js";
@@ -41,9 +42,14 @@ apiRouter.post("/auth/view", requireAuth, asyncHandler(authController.viewAs));
 
 // Topics, groups, and applications.
 apiRouter.get("/topics", requireAuth, requireRole("staff", "teacher", "student"), asyncHandler(topicController.list));
-apiRouter.post("/topics", requireAuth, requireRole("teacher"), asyncHandler(topicController.create));
-apiRouter.patch("/topics/:id", requireAuth, requireRole("teacher"), asyncHandler(topicController.update));
-apiRouter.delete("/topics/:id", requireAuth, requireRole("teacher"), asyncHandler(topicController.remove));
+apiRouter.get("/topics/window", requireAuth, requireRole("teacher"), asyncHandler(topicController.addWindow));
+apiRouter.get("/topics/export", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.exportTopics));
+apiRouter.post("/topics/visibility", requireAuth, requireRole("staff"), asyncHandler(topicController.setVisibility));
+apiRouter.post("/topics/import", requireAuth, requireRole("staff"), asyncHandler(topicController.importTopics));
+apiRouter.get("/topics/:id", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.get));
+apiRouter.post("/topics", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.create));
+apiRouter.patch("/topics/:id", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.update));
+apiRouter.delete("/topics/:id", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.remove));
 
 apiRouter.get("/groups/mine", requireAuth, requireRole("student"), asyncHandler(groupController.mine));
 apiRouter.get("/groups/unplaced", requireAuth, requireRole("staff"), asyncHandler(groupController.unplaced));
@@ -58,6 +64,13 @@ apiRouter.get("/applications/accepted", requireAuth, requireRole("teacher"), asy
 apiRouter.get("/applications/rejected", requireAuth, requireRole("teacher"), asyncHandler(applicationController.rejected));
 apiRouter.post("/applications/:id/accept", requireAuth, requireRole("teacher"), asyncHandler(applicationController.accept));
 apiRouter.post("/applications/:id/reject", requireAuth, requireRole("teacher"), asyncHandler(applicationController.reject));
+apiRouter.post("/applications/:id/reaccept", requireAuth, requireRole("teacher"), asyncHandler(applicationController.reaccept));
+apiRouter.get(
+  "/applications/accepted/export",
+  requireAuth,
+  requireRole("teacher"),
+  asyncHandler(applicationController.exportAccepted),
+);
 apiRouter.get("/applications/staff", requireAuth, requireRole("staff"), asyncHandler(applicationController.staffList));
 apiRouter.get("/applications/accepted-all", requireAuth, requireRole("staff"), asyncHandler(applicationController.acceptedAll));
 apiRouter.get(
@@ -112,11 +125,15 @@ apiRouter.post("/email/logs/resend", requireAuth, requireRole("staff"), asyncHan
 apiRouter.delete("/email/logs", requireAuth, requireRole("staff"), asyncHandler(emailController.clear));
 apiRouter.post("/email/test", requireAuth, requireRole("staff"), asyncHandler(emailController.sendTest));
 
-// Windows, accepted groups, and archives.
+// Stage Management, accepted groups, and archives.
+apiRouter.get("/quotas", requireAuth, requireRole("staff", "teacher"), asyncHandler(quotaController.listQuotas));
+apiRouter.get("/quotas/me", requireAuth, requireRole("staff", "teacher"), asyncHandler(quotaController.myQuota));
+apiRouter.put("/quotas", requireAuth, requireRole("staff"), asyncHandler(quotaController.saveQuotas));
+
 apiRouter.get("/settings/windows", requireAuth, requireRole("staff"), asyncHandler(windowController.get));
 apiRouter.put("/settings/term", requireAuth, requireRole("staff"), asyncHandler(windowController.setTerm));
-apiRouter.put("/settings/topics", requireAuth, requireRole("staff"), asyncHandler(windowController.setTopics));
-apiRouter.put("/settings/applications", requireAuth, requireRole("staff"), asyncHandler(windowController.setApplications));
+apiRouter.get("/stages/:id", requireAuth, requireRole("staff"), asyncHandler(windowController.getStage));
+apiRouter.patch("/stages/:id", requireAuth, requireRole("staff"), asyncHandler(windowController.updateStage));
 apiRouter.get("/archives", requireAuth, requireRole("staff"), asyncHandler(archiveController.list));
 apiRouter.post("/archives", requireAuth, requireRole("staff"), asyncHandler(archiveController.create));
 apiRouter.get("/archives/:id/export", requireAuth, requireRole("staff"), asyncHandler(archiveController.exportRecords));

@@ -1,14 +1,16 @@
 "use client";
 
 /** Bulk user import. Duplicate EIDs are reported per row and skipped. */
-import Link from "next/link";
 import { useRef, useState } from "react";
+import { PageCrumb } from "@/components/PageChrome";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 
 const SAMPLE_CSV = `eid,studentid,givennames,surname,email,role,department,password,programme,course
-mlwong8,50000001,Mei Ling,WONG,mlwong8@example.edu,student,,,MSDS,DSC6002
-mli29,50000006,Mei,LI,mli29@example.edu,student,,,MSAIFS,DSC6022
+wklam2,50000021,Wai Keung,LAM,wklam2@example.edu,student,,,MSDS,DSC6002
+pstse8,50000022,Pui Shan,TSE,pstse8@example.edu,student,,,MSDS,DSC6002
+ckleung4,50000023,Chun Kit,LEUNG,ckleung4@example.edu,student,,,MSDS,DSC6002
+kyma6,50000024,Ka Yan,MA,kyma6@example.edu,student,,,MSDS,DSC6002
 `;
 
 export default function UploadUsersPage() {
@@ -78,15 +80,7 @@ export default function UploadUsersPage() {
 
   return (
     <div className="max-w-5xl">
-      <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium text-slate-800">DS Research Project System</span>
-        <span className="text-slate-300">|</span>
-        <Link href="/staff/users" className="text-[#0e7490]">
-          User Management
-        </Link>
-        <span className="text-slate-400">&gt;</span>
-        <span className="text-[#0e7490]">Upload Users</span>
-      </nav>
+      <PageCrumb items={[{ href: "/staff/users", label: "User Management" }, "Upload Users"]} />
       <h1 className="text-2xl font-semibold">Upload Users</h1>
       <p className="mb-5 mt-1 text-sm text-slate-600">
         Import students from a CSV file. Columns: EID, Student ID, Given names, Surname, email, role, department, programme, course.

@@ -2,17 +2,19 @@
 
 Department of Data Science, City University of Hong Kong.
 
-Single-semester research projects for **DSC6002** (MSDS) and **DSC6022** (MSAIFS). Terms are Sem A, Sem B, and Summer. DSC6002 is usually Semester B or Summer. DSC6022 is usually Semester B.
+Single-semester research projects for **DSC6002** (MSDS) and **DSC6022** (MSAIFS). Terms are **Sem B** and **Summer** only. DSC6002 is Semester B or Summer. DSC6022 is Semester B.
 
-Professors post topics while topic collection is open. Students form a group (the leader lists member EIDs) and apply to one topic while applications are open. A professor accepts or rejects. Staff can record a leftover placement without emailing that professor. Course registration stays outside this system.
+Staff set the academic year, term, and stage dates (topic entry, applications, accept/reject). Professors post topics while that stage is open. Students form a group (the leader lists member EIDs) and apply while the application stage is open. A professor accepts or rejects during the third stage. Staff can record a leftover placement without emailing that professor. Course registration stays outside this system.
 
 ## What this build does
 
-- Staff set an academic year (for example `2026-27`) and one term on Windows. Both windows start closed.
-- Opening applications emails students.
+- Staff set an academic year from a dropdown (shown as `2026 - 2027`) and one term on Stage Management, then start and end dates for each stage. A stage is open on those calendar days.
+- Staff allocate **group** supervision quotas per professor for that year. Inactive professors are hidden from students. Active professors need a quota before topic entry can open.
+- Staff can add or batch-upload topics (pick the professor owner). Professors add topics only while topic entry is open.
+- The first time the application stage is open, students are emailed.
 - DSC6002 groups have exactly 5 students. DSC6022 groups have 4 or 5. Only the leader applies. One waiting application at a time. After a rejection they may apply to another topic.
 - Accepting a group uses one place in that topic’s group quota and withdraws other waiting applications for those students.
-- Archiving the term stores accepted groups (members, topic, supervisor), clears live topics and groups, and resets Windows (year unset, both windows closed).
+- Archiving the term stores accepted groups (members, topic, supervisor), clears live topics and groups, and resets Stage Management.
 - Login is EID. Default password is EID (staff and professors) or Student ID (students). Names are LAST First. No password complexity rule.
 - Staff, professor (`teacher` in the database), and student roles. Staff can view the other screens.
 - User Management, programmes (MSDS, MSAIFS), courses (DSC6002, DSC6022), participating departments, email templates and log, user manuals, and forgot password are included.

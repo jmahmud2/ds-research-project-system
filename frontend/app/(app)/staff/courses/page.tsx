@@ -1,8 +1,10 @@
 "use client";
 
 /** Staff Course Management: add or remove research-project course codes. Cannot delete a code still assigned to a user. */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DeleteIconButton } from "@/components/ActionIcons";
+import { SearchField, ShowingLine, filterBySearch } from "@/components/ListChrome";
+import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { Button, Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -11,6 +13,7 @@ import type { StudyCourse } from "@/lib/courses";
 export default function CourseManagementPage() {
   const [rows, setRows] = useState<StudyCourse[]>([]);
   const [code, setCode] = useState("");
+  const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,11 +27,11 @@ export default function CourseManagementPage() {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load courses"));
   }, []);
 
+  const filtered = useMemo(() => filterBySearch(rows, search, (row) => row.code), [rows, search]);
+
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">Course Management</span>
-      </p>
+      <PageCrumb items={["Course Management"]} />
       <div>
         <h1 className="text-2xl font-semibold">Course Management</h1>
         <p className="mt-1 text-sm text-slate-600">
@@ -68,12 +71,13 @@ export default function CourseManagementPage() {
             className="min-w-0 w-full sm:w-72"
           />
         </label>
-        <Button type="submit" disabled={busy}>
-          Add course
+        <Button type="submit" disabled={busy} className="bg-[#22c55e] hover:bg-[#16a34a]">
+          Add Course
         </Button>
       </form>
       {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      <SearchField value={search} onChange={setSearch} />
       <ScrollTable>
         <table className={tableClass}>
           <thead className={tableHeadClass}>
@@ -83,14 +87,14 @@ export default function CourseManagementPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
+            {filtered.length === 0 ? (
               <tr>
                 <td className="px-3 py-8 text-center text-slate-500" colSpan={2}>
                   No data available in table
                 </td>
               </tr>
             ) : (
-              rows.map((row) => (
+              filtered.map((row) => (
                 <tr key={row.id} className="border-t align-middle text-slate-700">
                   <td className="px-3 py-2.5">{row.code}</td>
                   <td className="px-3 py-2.5">
@@ -115,6 +119,7 @@ export default function CourseManagementPage() {
           </tbody>
         </table>
       </ScrollTable>
+      <ShowingLine count={filtered.length} />
     </div>
   );
 }

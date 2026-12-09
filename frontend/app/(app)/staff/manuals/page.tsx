@@ -2,6 +2,7 @@
 
 /** Staff User Manual Management. Preview the stored PDF or a replacement file before it is saved. */
 import { useEffect, useRef, useState } from "react";
+import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable } from "@/components/ScrollTable";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -165,10 +166,8 @@ export default function UserManualsPage() {
 
   return (
     <div className="w-full min-w-0">
-      <p className="text-sm text-slate-500">
-        DS Research Project System <span className="text-[#0e7490]">User Manual Management</span>
-      </p>
-      <h1 className="mt-1 text-2xl font-semibold">User Manual Management</h1>
+      <PageCrumb items={["User Manual Management"]} />
+      <h1 className="text-2xl font-semibold">User Manual Management</h1>
       <p className="mt-1 text-sm text-slate-600">
         Upload or replace the Staff, Professor, and Student PDF manuals. Download opens a preview of the stored file.
         Replace lets you check the new PDF before it is saved. Stock emails attach the file for that recipient’s role.
