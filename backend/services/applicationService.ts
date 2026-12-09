@@ -1,0 +1,313 @@
+/**
+ * Group applications to faculty topics.
+ * Only the leader applies. One waiting application per group.
+ * Accept withdraws other waiting applications for those members and counts against the topic quota.
+ * A staff placement is accepted immediately and does not email the professor.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "../database/index.js";
+import { AppError } from "../utils/errors.js";
+import { personDisplayName, teacherDisplayName } from "../utils/names.js";
+import { TemplateName } from "../utils/templateNames.js";
+import { membersText, shapeGroup } from "./groupService.js";
+import { notifyUser } from "./notify.js";
+import { settingsService } from "./settingsService.js";
+
+const include = {
+  group: {
+    include: {
+      leader: true,
+      members: { include: { user: true }, orderBy: { id: "asc" as const } },
+    },
+  },
+  topic: { include: { owner: true } },
+} satisfies Prisma.ApplicationInclude;
+
+type AppRow = Prisma.ApplicationGetPayload<{ include: typeof include }>;
+
+export function shapeApplication(row: AppRow) {
+  return {
+    id: row.id,
+    status: row.status,
+    placedByStaff: row.placedByStaff,
+    createdAt: row.createdAt.toISOString(),
+    decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
+    group: shapeGroup(row.group),
+    topic: {
+      id: row.topic.id,
+      title: row.topic.title,
+      description: row.topic.description,
+      remarks: row.topic.remarks,
+      groupQuota: row.topic.groupQuota,
+      owner: {
+        id: row.topic.owner.id,
+        eid: row.topic.owner.eid,
+        name: teacherDisplayName(row.topic.owner.firstName, row.topic.owner.lastName),
+        department: row.topic.owner.department,
+      },
+    },
+  };
+}
+
+function mailExtras(row: AppRow, extra: Record<string, string> = {}) {
+  return {
+    group_name: row.group.name,
+    leader_name: personDisplayName(row.group.leader.firstName, row.group.leader.lastName),
+    topic_title: row.topic.title,
+    course: row.group.course,
+    members: membersText(row.group.members),
+    EID: row.group.leader.eid,
+    supervisor_firstname: row.topic.owner.firstName,
+    supervisor_lastname: row.topic.owner.lastName,
+    ...extra,
+  };
+}
+
+type Tx = Prisma.TransactionClient;
+
+/** Other waiting applications whose groups include any of these students. */
+async function withdrawOtherPending(tx: Tx, memberIds: number[], keepId: number, now: Date) {
+  const others = await tx.application.findMany({
+    where: {
+      id: { not: keepId },
+      status: "pending",
+      group: { members: { some: { userId: { in: memberIds } } } },
+    },
+    include,
+  });
+  if (others.length > 0) {
+    await tx.application.updateMany({
+      where: { id: { in: others.map((row) => row.id) } },
+      data: { status: "withdrawn", decidedAt: now },
+    });
+  }
+  return others;
+}
+
+async function notifyMembers(template: string, row: AppRow, extra: Record<string, string> = {}) {
+  for (const member of row.group.members) {
+    await notifyUser(template, member.user, mailExtras(row, extra));
+  }
+}
+
+async function notifyWithdrawnOwners(withdrawn: AppRow[], acceptedTitle: string) {
+  for (const row of withdrawn) {
+    await notifyUser(TemplateName.applicationWithdrawn, row.topic.owner, mailExtras(row, { accepted_topic_title: acceptedTitle }));
+  }
+}
+
+export const applicationService = {
+  async forGroup(userId: number) {
+    const membership = await prisma.groupMember.findUnique({ where: { userId } });
+    if (!membership) return [];
+    const rows = await prisma.application.findMany({
+      where: { groupId: membership.groupId },
+      include,
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map(shapeApplication);
+  },
+
+  async forTeacher(teacherId: number, status: "pending" | "accepted" | "rejected") {
+    const rows = await prisma.application.findMany({
+      where: { status, topic: { ownerId: teacherId } },
+      include,
+      orderBy: { createdAt: "asc" },
+    });
+    return rows.map(shapeApplication);
+  },
+
+  async staffList() {
+    const rows = await prisma.application.findMany({ include, orderBy: { createdAt: "desc" } });
+    return rows.map(shapeApplication);
+  },
+
+  async acceptedAll() {
+    const rows = await prisma.application.findMany({
+      where: { status: "accepted" },
+      include,
+      orderBy: { decidedAt: "desc" },
+    });
+    return rows.map(shapeApplication);
+  },
+
+  exportRows(rows: ReturnType<typeof shapeApplication>[]) {
+    return {
+      headers: [
+        "Group",
+        "Course",
+        "Programme",
+        "Leader",
+        "Leader EID",
+        "Members",
+        "Topic",
+        "Supervisor",
+        "Supervisor EID",
+        "Status",
+        "Submitted",
+        "Decided",
+      ],
+      rows: rows.map((row) => [
+        row.group.name,
+        row.group.course,
+        row.group.programme,
+        row.group.leader.name,
+        row.group.leader.eid,
+        row.group.members.map((member) => `${member.name} (${member.eid})`).join("; "),
+        row.topic.title,
+        row.topic.owner.name,
+        row.topic.owner.eid,
+        row.status,
+        row.createdAt,
+        row.decidedAt ?? "",
+      ]),
+    };
+  },
+
+  async apply(leaderId: number, topicId: number) {
+    if (!(await settingsService.applicationsOpen())) {
+      throw new AppError(400, "Applications are closed.", "APPLICATIONS_CLOSED");
+    }
+    const group = await prisma.projectGroup.findFirst({
+      where: { leaderId },
+      include: { members: true },
+    });
+    if (!group) throw new AppError(400, "Form a group first. Only the group leader can apply.", "NO_GROUP");
+    const waiting = await prisma.application.findFirst({ where: { groupId: group.id, status: "pending" } });
+    if (waiting) {
+      throw new AppError(400, "Your group already has a waiting application. Withdraw it before you apply again.", "PENDING_EXISTS");
+    }
+    const placed = await prisma.application.findFirst({ where: { groupId: group.id, status: "accepted" } });
+    if (placed) throw new AppError(400, "Your group is already placed.", "ALREADY_PLACED");
+    const topic = await prisma.topic.findUnique({ where: { id: topicId }, include: { owner: true } });
+    if (!topic || !topic.visibleToStudents) {
+      throw new AppError(400, "That topic is not open for applications.", "TOPIC_HIDDEN");
+    }
+    const taken = await prisma.application.count({
+      where: { topicId, status: { in: ["accepted", "pending"] } },
+    });
+    if (taken >= topic.groupQuota) {
+      throw new AppError(400, "That topic has no remaining group places.", "QUOTA_FULL");
+    }
+    const row = await prisma.application.create({
+      data: { groupId: group.id, topicId, status: "pending" },
+      include,
+    });
+    await notifyUser(TemplateName.applicationSubmitted, row.topic.owner, {
+      ...mailExtras(row),
+      student_firstname: row.group.leader.firstName,
+      student_lastname: row.group.leader.lastName,
+    });
+    return shapeApplication(row);
+  },
+
+  async withdraw(leaderId: number, applicationId: number) {
+    const row = await prisma.application.findFirst({
+      where: { id: applicationId, group: { leaderId } },
+    });
+    if (!row) throw new AppError(404, "Application not found.", "NOT_FOUND");
+    if (row.status !== "pending") {
+      throw new AppError(400, "Only a waiting application can be withdrawn.", "NOT_PENDING");
+    }
+    await prisma.application.update({
+      where: { id: applicationId },
+      data: { status: "withdrawn", decidedAt: new Date() },
+    });
+    return { ok: true };
+  },
+
+  async accept(teacherId: number, applicationId: number) {
+    const existing = await prisma.application.findFirst({
+      where: { id: applicationId, status: "pending", topic: { ownerId: teacherId } },
+      include,
+    });
+    if (!existing) throw new AppError(404, "Application not found.", "NOT_FOUND");
+    const result = await decideAccept(existing, false);
+    await notifyMembers(TemplateName.applicationAccepted, result.accepted);
+    await notifyWithdrawnOwners(result.withdrawn, result.accepted.topic.title);
+    return shapeApplication(result.accepted);
+  },
+
+  async reject(teacherId: number, applicationId: number) {
+    const existing = await prisma.application.findFirst({
+      where: { id: applicationId, status: "pending", topic: { ownerId: teacherId } },
+      include,
+    });
+    if (!existing) throw new AppError(404, "Application not found.", "NOT_FOUND");
+    const updated = await prisma.application.update({
+      where: { id: applicationId },
+      data: { status: "rejected", decidedAt: new Date() },
+      include,
+    });
+    await notifyMembers(TemplateName.applicationRejected, updated);
+    return shapeApplication(updated);
+  },
+
+  /**
+   * Staff records a leftover placement. The topic’s professor is not emailed.
+   * Students are emailed. Any other waiting application for those students is withdrawn.
+   */
+  async staffPlace(groupId: number, topicId: number) {
+    const group = await prisma.projectGroup.findUnique({
+      where: { id: groupId },
+      include: { members: { include: { user: true } }, leader: true },
+    });
+    if (!group) throw new AppError(404, "Group not found.", "NOT_FOUND");
+    const placed = await prisma.application.findFirst({ where: { groupId, status: "accepted" } });
+    if (placed) throw new AppError(400, "This group is already placed.", "ALREADY_PLACED");
+    const topic = await prisma.topic.findUnique({ where: { id: topicId } });
+    if (!topic) throw new AppError(404, "Topic not found.", "NOT_FOUND");
+
+    const same = await prisma.application.findFirst({
+      where: { groupId, topicId, status: "pending" },
+      include,
+    });
+    if (same) {
+      const result = await decideAccept(same, true);
+      await notifyMembers(TemplateName.applicationAccepted, result.accepted);
+      await notifyWithdrawnOwners(result.withdrawn, result.accepted.topic.title);
+      return shapeApplication(result.accepted);
+    }
+
+    const now = new Date();
+    const created = await prisma.$transaction(async (tx) => {
+      const slots = await tx.application.count({ where: { topicId, status: "accepted" } });
+      const pendingHere = await tx.application.count({ where: { topicId, status: "pending" } });
+      if (slots + pendingHere >= topic.groupQuota) {
+        throw new AppError(400, "That topic has no remaining group places.", "QUOTA_FULL");
+      }
+      const row = await tx.application.create({
+        data: { groupId, topicId, status: "accepted", placedByStaff: true, decidedAt: now },
+        include,
+      });
+      const memberIds = group.members.map((member) => member.userId);
+      const withdrawn = await withdrawOtherPending(tx, memberIds, row.id, now);
+      return { row, withdrawn };
+    });
+    await notifyMembers(TemplateName.applicationAccepted, created.row);
+    await notifyWithdrawnOwners(created.withdrawn, created.row.topic.title);
+    return shapeApplication(created.row);
+  },
+};
+
+async function decideAccept(existing: AppRow, placedByStaff: boolean) {
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    const topic = await tx.topic.findUnique({ where: { id: existing.topicId } });
+    if (!topic) throw new AppError(404, "Topic not found.", "NOT_FOUND");
+    const acceptedCount = await tx.application.count({
+      where: { topicId: existing.topicId, status: "accepted" },
+    });
+    if (acceptedCount >= topic.groupQuota) {
+      throw new AppError(400, "That topic has no remaining group places.", "QUOTA_FULL");
+    }
+    const accepted = await tx.application.update({
+      where: { id: existing.id },
+      data: { status: "accepted", placedByStaff, decidedAt: now },
+      include,
+    });
+    const memberIds = existing.group.members.map((member) => member.userId);
+    const withdrawn = await withdrawOtherPending(tx, memberIds, existing.id, now);
+    return { accepted, withdrawn };
+  });
+}

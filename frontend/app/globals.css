@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f0fdfa;
+  --foreground: #134e4a;
+  --surface: #ffffff;
+  --surface-2: #ecfeff;
+  --border: #cbd5e1;
+  --muted: #475569;
+  --input-bg: #ffffff;
+  --input-text: #0f172a;
+  --brand: #0e7490;
+  --brand-dark: #155e75;
+}
+
+html.dark {
+  color-scheme: dark;
+  --background: #0c191b;
+  --foreground: #e7f3f4;
+  --surface: #143033;
+  --surface-2: #1a3d41;
+  --border: #2a555a;
+  --muted: #b7d0d3;
+  --input-bg: #102426;
+  --input-text: #f1f5f9;
+  --brand: #0e7490;
+  --brand-dark: #155e75;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+input,
+textarea,
+select,
+option {
+  color: var(--input-text) !important;
+  background-color: var(--input-bg) !important;
+  caret-color: var(--input-text);
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Bigger table rows and body copy. Headings, nav, and column headers stay the same. */
+main table tbody td,
+main table tbody th {
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+main p,
+main li,
+main label,
+main legend {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+html.dark .bg-white {
+  background-color: var(--surface) !important;
+}
+html.dark .bg-\[\#f0fdfa\] {
+  background-color: var(--background) !important;
+}
+html.dark .bg-\[\#ecfeff\] {
+  background-color: var(--surface-2) !important;
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .bg-slate-200,
+html.dark .bg-sky-50,
+html.dark .bg-teal-50 {
+  background-color: var(--surface-2) !important;
+}
+html.dark .text-slate-800 {
+  color: var(--input-text) !important;
+}
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: var(--muted) !important;
+}
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark .border-teal-100,
+html.dark .border {
+  border-color: var(--border) !important;
+}
+html.dark .hover\:bg-teal-50:hover,
+html.dark .hover\:bg-teal-100:hover,
+html.dark .hover\:bg-slate-50:hover {
+  background-color: var(--surface-2) !important;
+}
+html.dark header,
+html.dark aside {
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+html.dark main table thead {
+  background-color: var(--surface-2) !important;
+  color: var(--muted);
+}
+html.dark main table tbody td,
+html.dark main table tbody th {
+  color: var(--foreground);
+}

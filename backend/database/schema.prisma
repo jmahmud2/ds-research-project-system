@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// Login roles. `teacher` is labelled Professor in the UI. Staff can “view as” the others.
+enum Role {
+  staff
+  teacher
+  student
+}
+
+/// One semester of the research-project course. Not a two-term pairing.
+enum Term {
+  SEM_A
+  SEM_B
+  SUMMER
+}
+
+/// pending = waiting; withdrawn = the group pulled it, or it was cleared after another accept.
+enum ApplicationStatus {
+  pending
+  accepted
+  rejected
+  withdrawn
+}
+
+enum EmailStatus {
+  success
+  failed
+}
+
+/// EID is the login. Students also have SID (their default password). Programme and course are catalog strings, not FKs.
+model User {
+  id                 Int       @id @default(autoincrement())
+  eid                String    @unique @db.VarChar(64)
+  studentId          String?   @db.VarChar(32)
+  email              String    @db.VarChar(255)
+  firstName          String    @db.VarChar(128)
+  lastName           String    @db.VarChar(128)
+  passwordHash       String    @db.VarChar(255)
+  role               Role
+  /// Professor home department, from ParticipatingDepartment. Empty for staff and students.
+  department         String    @default("") @db.VarChar(255)
+  /// Master's programme name from StudyProgramme.
+  programme          String?   @db.VarChar(64)
+  /// Course code from StudyCourse (DSC6002 or DSC6022 for students on this system).
+  course             String?   @db.VarChar(32)
+  mustChangePassword Boolean   @default(false)
+  lastAccess         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  topicsOwned        Topic[]        @relation("TopicOwner")
+  groupsLed          ProjectGroup[] @relation("GroupLeader")
+  groupMemberships   GroupMember[]
+}
+
+/// Master's programmes that use this system. Staff add names on Programme Management.
+model StudyProgramme {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(64)
+  createdAt DateTime @default(now())
+}
+
+/// Research-project course codes. Staff add codes on Course Management.
+model StudyCourse {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(32)
+  createdAt DateTime @default(now())
+}
+
+/// Departments professors may belong to. Staff add and remove these.
+model ParticipatingDepartment {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(255)
+  createdAt DateTime @default(now())
+}
+
+/// Staff-controlled flags. Live year: cycle.academicYear. Live term: cycle.term. Windows: window.topics, window.applications.
+model Setting {
+  key   String @id @db.VarChar(64)
+  value String @db.VarChar(255)
+}
+
+/// Faculty topic. A professor posts it while topic collection is open. groupQuota is how many groups they will take.
+model Topic {
+  id                Int           @id @default(autoincrement())
+  ownerId           Int
+  title             String        @db.VarChar(255)
+  description       String        @db.Text
+  remarks           String?       @db.Text
+  groupQuota        Int           @default(1)
+  visibleToStudents Boolean       @default(false)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  owner             User          @relation("TopicOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  applications      Application[]
+
+  @@index([ownerId])
+  @@index([visibleToStudents])
+}
+
+/// Leader-led project group for one course. A student is in at most one live group.
+model ProjectGroup {
+  id           Int           @id @default(autoincrement())
+  name         String        @db.VarChar(128)
+  leaderId     Int
+  course       String        @db.VarChar(32)
+  programme    String        @db.VarChar(64)
+  createdAt    DateTime      @default(now())
+  leader       User          @relation("GroupLeader", fields: [leaderId], references: [id], onDelete: Restrict)
+  members      GroupMember[]
+  applications Application[]
+
+  @@index([leaderId])
+  @@index([course])
+}
+
+model GroupMember {
+  id      Int          @id @default(autoincrement())
+  groupId Int
+  userId  Int
+  group   ProjectGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@unique([userId])
+}
+
+/// A group applies to one faculty topic. One waiting application per group.
+model Application {
+  id            Int               @id @default(autoincrement())
+  groupId       Int
+  topicId       Int
+  status        ApplicationStatus @default(pending)
+  /// Staff leftover placement. The topic owner is not emailed.
+  placedByStaff Boolean           @default(false)
+  createdAt     DateTime          @default(now())
+  decidedAt     DateTime?
+  group         ProjectGroup      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  topic         Topic             @relation(fields: [topicId], references: [id], onDelete: Restrict)
+
+  @@index([groupId, status])
+  @@index([topicId, status])
+}
+
+model EmailTemplate {
+  id      Int    @id @default(autoincrement())
+  name    String @unique @db.VarChar(64)
+  subject String @db.VarChar(255)
+  body    String @db.Text
+}
+
+model EmailLog {
+  id           Int         @id @default(autoincrement())
+  toEmail      String      @db.VarChar(255)
+  studentEid   String?     @db.VarChar(64)
+  studentId    String?     @db.VarChar(32)
+  role         Role?
+  subject      String      @db.VarChar(255)
+  template     String      @db.VarChar(64)
+  status       EmailStatus
+  errorMessage String?     @db.Text
+  createdAt    DateTime    @default(now())
+
+  @@index([createdAt])
+}
+
+model Session {
+  id        String   @id @db.VarChar(191)
+  data      String   @db.LongText
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+/// One PDF per role (staff, professor, student). Attached on outgoing mail.
+model UserManual {
+  id           Int      @id @default(autoincrement())
+  audience     String   @unique @db.VarChar(16)
+  originalName String   @db.VarChar(255)
+  storedPath   String   @db.VarChar(512)
+  mimeType     String   @db.VarChar(128)
+  sizeBytes    Int
+  uploadedAt   DateTime @updatedAt
+}
+
+/// One row per academic year and term. Created when staff archive the live term.
+model Archive {
+  id           Int             @id @default(autoincrement())
+  /// For example "2026-27 Sem B".
+  label        String          @unique @db.VarChar(64)
+  academicYear String          @db.VarChar(16)
+  term         Term
+  createdAt    DateTime        @default(now())
+  records      ArchiveRecord[]
+
+  @@unique([academicYear, term])
+}
+
+/// Snapshot of one accepted group: members, topic, and supervisor.
+model ArchiveRecord {
+  id               Int       @id @default(autoincrement())
+  archiveId        Int
+  groupName        String    @db.VarChar(128)
+  course           String    @db.VarChar(32)
+  programme        String    @db.VarChar(64)
+  topicTitle       String    @db.VarChar(255)
+  topicDescription String    @db.Text
+  supervisorEid    String    @db.VarChar(64)
+  supervisorName   String    @db.VarChar(255)
+  leaderEid        String    @db.VarChar(64)
+  leaderName       String    @db.VarChar(255)
+  /// LAST First (eid), separated by semicolons.
+  members          String    @db.Text
+  decidedAt        DateTime?
+  archive          Archive   @relation(fields: [archiveId], references: [id], onDelete: Cascade)
+
+  @@index([archiveId])
+}
