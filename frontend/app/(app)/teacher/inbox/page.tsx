@@ -34,6 +34,7 @@ export default function InboxPage() {
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <ApplicationTable
         rows={rows}
+        membersHref={(row) => `/teacher/applications/${row.id}/members`}
         actions={(row) => (
           <div className="flex gap-2">
             <Button

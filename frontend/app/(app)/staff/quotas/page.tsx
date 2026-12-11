@@ -1,6 +1,6 @@
 "use client";
 
-/** Staff Supervision Quota. Allocated is groups for this academic year (Sem B and Summer). */
+/** Staff Supervision Quota. Allocated is groups for the current term; archive resets it to 0. */
 import { useEffect, useMemo, useState } from "react";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { Button, Input } from "@/components/ui";
@@ -90,9 +90,10 @@ export default function SupervisionQuotaPage() {
       <h1 className="text-2xl font-semibold">Supervision Quota</h1>
       <p className="mb-4 mt-1 text-sm text-slate-600">
         {yearLabel ? `Current academic year: ${formatAcademicYear(yearLabel)}. ` : ""}
-        Allocate how many groups each professor may supervise in total for Sem B and Summer. Set Status to Inactive if a
-        professor is not taking part this year; their topics are hidden from students. Active professors must have a
-        group quota before topic entry can open.
+        Allocate how many groups each professor may supervise this term. After you archive a term, allocated quota is
+        reset to 0 and you must allocate again before the next term’s stage dates. Set Status to Inactive if a professor
+        is not taking part; their topics are hidden from students. Stage dates cannot be set until every active professor
+        has a group quota of at least 1.
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button disabled={busy || dirty.length === 0} onClick={() => void save(dirty)}>

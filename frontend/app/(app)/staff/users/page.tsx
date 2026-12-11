@@ -1,6 +1,6 @@
 "use client";
 
-/** Staff User Management. Students need a programme and a course. Passwords default to SID or EID. */
+/** Staff User Management. Students need a programme and a course. Professors are DS faculty. */
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { DeleteIconButton, EditIconButton, MailIconButton } from "@/components/ActionIcons";
@@ -26,7 +26,6 @@ type User = {
   role: string;
   programme: string | null;
   course: string | null;
-  department: string;
   createdAt: string;
   lastAccess: string | null;
 };
@@ -61,7 +60,6 @@ const emptyForm = {
   role: "student",
   programme: "",
   course: "",
-  department: "Data Science",
 };
 
 const COLUMNS: { key: string; header: string }[] = [
@@ -70,7 +68,6 @@ const COLUMNS: { key: string; header: string }[] = [
   { key: "lastName", header: "NAME" },
   { key: "email", header: "EMAIL" },
   { key: "role", header: "ROLE" },
-  { key: "department", header: "DEPARTMENT" },
   { key: "programme", header: "PROGRAMME" },
   { key: "course", header: "COURSE" },
   { key: "createdAt", header: "CREATED AT" },
@@ -96,7 +93,6 @@ export default function UsersPage() {
     name: "",
     email: "",
     role: "",
-    department: "",
     programme: "",
     course: "",
   });
@@ -118,7 +114,6 @@ export default function UsersPage() {
   const [mailUser, setMailUser] = useState<User | null>(null);
   const [mailError, setMailError] = useState("");
   const [message, setMessage] = useState("");
-  const [departments, setDepartments] = useState<string[]>(["Data Science"]);
   const [programmes, setProgrammes] = useState<StudyProgramme[]>([]);
   const [courses, setCourses] = useState<StudyCourse[]>([]);
 
@@ -173,12 +168,6 @@ export default function UsersPage() {
 
   useEffect(() => {
     api<Template[]>("/api/email/templates").then(setTemplates).catch(() => setTemplates([]));
-    api<{ departments: { name: string }[] }>("/api/departments")
-      .then((data) => {
-        const names = data.departments.map((row) => row.name);
-        setDepartments(names.length ? names : ["Data Science"]);
-      })
-      .catch(() => setDepartments(["Data Science"]));
     api<{ programmes: StudyProgramme[] }>("/api/programmes")
       .then((data) => setProgrammes(data.programmes))
       .catch(() => setProgrammes([]));
@@ -218,10 +207,9 @@ export default function UsersPage() {
         <p className="mt-1 text-sm text-slate-600">
           This page provides tools to manage user accounts. You can add new users, edit existing user details, delete
           users, or upload user information in bulk. Record each student’s programme from Programme Management and
-          course from Course Management. DSC6002 groups have exactly 5 students. DSC6022 groups have 4 or 5. Department
-          is only for professors, chosen from Participating Departments (Data Science unless you change it). Use the
-          boxes under each column to filter the list. Default password is EID for staff and professors, and Student ID
-          for students.
+          course from Course Management. DSC6002 groups have exactly 5 students. DSC6022 groups have 4 or 5. Professors
+          are Data Science faculty. Use the boxes under each column to filter the list. Default password is EID for
+          staff and professors, and Student ID for students.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -238,7 +226,6 @@ export default function UsersPage() {
             setPanel(panel === "add" ? null : "add");
             setForm({
               ...emptyForm,
-              department: departments.includes("Data Science") ? "Data Science" : (departments[0] ?? ""),
               programme: programmes[0]?.name ?? "",
               course: courses[0]?.code ?? "",
             });
@@ -345,16 +332,7 @@ export default function UsersPage() {
               <span className="mb-1 block text-slate-700">Role</span>
               <Select
                 value={form.role}
-                onChange={(role) =>
-                  setForm({
-                    ...form,
-                    role,
-                    department:
-                      role === "teacher"
-                        ? form.department || (departments.includes("Data Science") ? "Data Science" : departments[0] ?? "")
-                        : "",
-                  })
-                }
+                onChange={(role) => setForm({ ...form, role })}
                 options={[
                   { value: "staff", label: "Staff" },
                   { value: "teacher", label: "Professor" },
@@ -362,16 +340,6 @@ export default function UsersPage() {
                 ]}
               />
             </label>
-            {form.role === "teacher" ? (
-              <label className="block text-sm">
-                <span className="mb-1 block text-slate-700">Department</span>
-                <Select
-                  value={form.department}
-                  onChange={(department) => setForm({ ...form, department })}
-                  options={departments.map((department) => ({ value: department, label: department }))}
-                />
-              </label>
-            ) : null}
             {form.role === "student" ? (
               <>
                 <label className="block text-sm">
@@ -413,7 +381,6 @@ export default function UsersPage() {
                       email: form.email.trim(),
                       password: form.password || undefined,
                       role: form.role,
-                      department: form.role === "teacher" ? form.department.trim() : "",
                       programme: form.role === "student" ? form.programme : null,
                       course: form.role === "student" ? form.course : null,
                     }),
@@ -686,7 +653,6 @@ export default function UsersPage() {
                   ["name", "text"],
                   ["email", "text"],
                   ["role", "role"],
-                  ["department", "department"],
                   ["programme", "programme"],
                   ["course", "course"],
                   ["createdAt", "none"],
@@ -712,16 +678,6 @@ export default function UsersPage() {
                         { value: "staff", label: "Staff" },
                         { value: "teacher", label: "Professor" },
                         { value: "student", label: "Student" },
-                      ]}
-                    />
-                  ) : kind === "department" ? (
-                    <Select
-                      className="min-w-24 w-full py-1 text-xs font-normal"
-                      value={filters.department}
-                      onChange={(department) => setFilters({ ...filters, department })}
-                      options={[
-                        { value: "", label: "All" },
-                        ...departments.map((department) => ({ value: department, label: department })),
                       ]}
                     />
                   ) : kind === "programme" ? (
@@ -773,7 +729,6 @@ export default function UsersPage() {
                   <td className="whitespace-nowrap px-3 py-2.5">{personDisplayName(user.firstName, user.lastName)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{user.email}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{roleLabel(user.role)}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5">{user.department}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{user.programme ?? ""}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{user.course ?? ""}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{formatDate(user.createdAt)}</td>

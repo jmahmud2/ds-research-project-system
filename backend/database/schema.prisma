@@ -50,7 +50,7 @@ model User {
   lastName           String    @db.VarChar(128)
   passwordHash       String    @db.VarChar(255)
   role               Role
-  /// Professor home department, from ParticipatingDepartment. Empty for staff and students.
+  /// Stored as Data Science for professors. Not shown in the UI.
   department         String    @default("") @db.VarChar(255)
   /// Master's programme name from StudyProgramme.
   programme          String?   @db.VarChar(64)
@@ -80,7 +80,7 @@ model StudyCourse {
   createdAt DateTime @default(now())
 }
 
-/// Departments professors may belong to. Staff add and remove these.
+/// Unused catalog leftover. The UI no longer lists participating departments.
 model ParticipatingDepartment {
   id        Int      @id @default(autoincrement())
   name      String   @unique @db.VarChar(255)
@@ -232,10 +232,11 @@ model Archive {
   @@unique([academicYear, term])
 }
 
-/// Snapshot of one accepted group: members, topic, and supervisor.
+/// One student on an accepted group. Term is Sem B or Summer for that academic year.
 model ArchiveRecord {
   id               Int       @id @default(autoincrement())
   archiveId        Int
+  term             Term      @default(SEM_B)
   groupName        String    @db.VarChar(128)
   course           String    @db.VarChar(32)
   programme        String    @db.VarChar(64)
@@ -245,6 +246,9 @@ model ArchiveRecord {
   supervisorName   String    @db.VarChar(255)
   leaderEid        String    @db.VarChar(64)
   leaderName       String    @db.VarChar(255)
+  studentEid       String    @default("") @db.VarChar(64)
+  studentName      String    @default("") @db.VarChar(255)
+  studentId        String?   @db.VarChar(32)
   /// LAST First (eid), separated by semicolons.
   members          String    @db.Text
   decidedAt        DateTime?

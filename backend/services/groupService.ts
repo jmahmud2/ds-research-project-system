@@ -25,6 +25,7 @@ export function shapeGroup(group: {
       id: number;
       eid: string;
       studentId: string | null;
+      email: string;
       firstName: string;
       lastName: string;
       course: string | null;
@@ -47,6 +48,7 @@ export function shapeGroup(group: {
       id: member.user.id,
       eid: member.user.eid,
       studentId: member.user.studentId,
+      email: member.user.email,
       name: personDisplayName(member.user.firstName, member.user.lastName),
       course: member.user.course,
       programme: member.user.programme,

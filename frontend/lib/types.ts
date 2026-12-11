@@ -17,6 +17,7 @@ export type GroupPerson = {
   id: number;
   eid: string;
   studentId?: string | null;
+  email?: string | null;
   name: string;
   course?: string | null;
   programme?: string | null;

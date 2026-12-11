@@ -6,11 +6,11 @@ import { PageCrumb } from "@/components/PageChrome";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 
-const SAMPLE_CSV = `eid,studentid,givennames,surname,email,role,department,password,programme,course
-wklam2,50000021,Wai Keung,LAM,wklam2@example.edu,student,,,MSDS,DSC6002
-pstse8,50000022,Pui Shan,TSE,pstse8@example.edu,student,,,MSDS,DSC6002
-ckleung4,50000023,Chun Kit,LEUNG,ckleung4@example.edu,student,,,MSDS,DSC6002
-kyma6,50000024,Ka Yan,MA,kyma6@example.edu,student,,,MSDS,DSC6002
+const SAMPLE_CSV = `eid,studentid,givennames,surname,email,role,password,programme,course
+wklam2,50000021,Wai Keung,LAM,wklam2@example.edu,student,,MSDS,DSC6002
+pstse8,50000022,Pui Shan,TSE,pstse8@example.edu,student,,MSDS,DSC6002
+ckleung4,50000023,Chun Kit,LEUNG,ckleung4@example.edu,student,,MSDS,DSC6002
+kyma6,50000024,Ka Yan,MA,kyma6@example.edu,student,,MSDS,DSC6002
 `;
 
 export default function UploadUsersPage() {
@@ -83,8 +83,10 @@ export default function UploadUsersPage() {
       <PageCrumb items={[{ href: "/staff/users", label: "User Management" }, "Upload Users"]} />
       <h1 className="text-2xl font-semibold">Upload Users</h1>
       <p className="mb-5 mt-1 text-sm text-slate-600">
-        Import students from a CSV file. Columns: EID, Student ID, Given names, Surname, email, role, department, programme, course.
-        Department is only for professors and must match Participating Departments (Data Science if blank). Programme must match Programme Management. Course must match Course Management (DSC6002 or DSC6022). Leave password unused. The default is the Student ID for students and the EID for staff and professors. Each new account is emailed login details automatically.
+        Import students from a CSV file. Columns: EID, Student ID, Given names, Surname, email, role, programme, course.
+        Programme must match Programme Management. Course must match Course Management (DSC6002 or DSC6022). Leave
+        password unused. The default is the Student ID for students and the EID for staff and professors. Each new
+        account is emailed login details automatically.
       </p>
       <div
         onDragOver={(e) => {

@@ -13,7 +13,6 @@ import * as topicController from "../controllers/topicController.js";
 import * as quotaController from "../controllers/quotaController.js";
 import * as windowController from "../controllers/windowController.js";
 import * as userController from "../controllers/userController.js";
-import * as departmentController from "../controllers/departmentController.js";
 import * as courseController from "../controllers/courseController.js";
 import * as programmeController from "../controllers/programmeController.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
@@ -72,6 +71,7 @@ apiRouter.get(
   asyncHandler(applicationController.exportAccepted),
 );
 apiRouter.get("/applications/staff", requireAuth, requireRole("staff"), asyncHandler(applicationController.staffList));
+apiRouter.get("/applications/staff/export", requireAuth, requireRole("staff"), asyncHandler(applicationController.exportStaff));
 apiRouter.get("/applications/accepted-all", requireAuth, requireRole("staff"), asyncHandler(applicationController.acceptedAll));
 apiRouter.get(
   "/applications/accepted-all/export",
@@ -79,9 +79,19 @@ apiRouter.get(
   requireRole("staff"),
   asyncHandler(applicationController.exportAcceptedAll),
 );
+apiRouter.get("/applications/unassigned", requireAuth, requireRole("staff"), asyncHandler(applicationController.unassigned));
+apiRouter.post("/applications/notify-results", requireAuth, requireRole("staff"), asyncHandler(applicationController.notifyResults));
+apiRouter.post("/applications/notify-unassigned", requireAuth, requireRole("staff"), asyncHandler(applicationController.notifyUnassigned));
+apiRouter.post("/applications/delete", requireAuth, requireRole("staff"), asyncHandler(applicationController.removeMany));
 apiRouter.post("/applications/staff", requireAuth, requireRole("staff"), asyncHandler(applicationController.staffPlace));
+apiRouter.get(
+  "/applications/:id",
+  requireAuth,
+  requireRole("staff", "teacher", "student"),
+  asyncHandler(applicationController.getOne),
+);
 
-// User Management and staff catalogs (departments, programmes, courses).
+// User Management and staff catalogs (programmes, courses).
 apiRouter.get("/users", requireAuth, requireRole("staff"), asyncHandler(userController.list));
 apiRouter.post("/users", requireAuth, requireRole("staff"), asyncHandler(userController.create));
 apiRouter.post("/users/delete", requireAuth, requireRole("staff"), asyncHandler(userController.removeMany));
@@ -99,10 +109,6 @@ apiRouter.get("/users/:id", requireAuth, requireRole("staff"), asyncHandler(user
 apiRouter.patch("/users/:id", requireAuth, requireRole("staff"), asyncHandler(userController.update));
 apiRouter.delete("/users/:id", requireAuth, requireRole("staff"), asyncHandler(userController.removeOne));
 apiRouter.post("/users/:id/send-password", requireAuth, requireRole("staff"), asyncHandler(userController.sendPassword));
-
-apiRouter.get("/departments", requireAuth, requireRole("staff"), asyncHandler(departmentController.list));
-apiRouter.post("/departments", requireAuth, requireRole("staff"), asyncHandler(departmentController.create));
-apiRouter.delete("/departments/:id", requireAuth, requireRole("staff"), asyncHandler(departmentController.remove));
 
 apiRouter.get("/programmes", requireAuth, requireRole("staff"), asyncHandler(programmeController.list));
 apiRouter.post("/programmes", requireAuth, requireRole("staff"), asyncHandler(programmeController.create));
@@ -136,6 +142,7 @@ apiRouter.get("/stages/:id", requireAuth, requireRole("staff"), asyncHandler(win
 apiRouter.patch("/stages/:id", requireAuth, requireRole("staff"), asyncHandler(windowController.updateStage));
 apiRouter.get("/archives", requireAuth, requireRole("staff"), asyncHandler(archiveController.list));
 apiRouter.post("/archives", requireAuth, requireRole("staff"), asyncHandler(archiveController.create));
+apiRouter.post("/archives/import", requireAuth, requireRole("staff"), asyncHandler(archiveController.importHistorical));
 apiRouter.get("/archives/:id/export", requireAuth, requireRole("staff"), asyncHandler(archiveController.exportRecords));
 apiRouter.get("/archives/:id/records", requireAuth, requireRole("staff"), asyncHandler(archiveController.records));
 apiRouter.get("/archives/:id", requireAuth, requireRole("staff"), asyncHandler(archiveController.get));

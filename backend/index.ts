@@ -1,11 +1,10 @@
 /**
  * API process entry. Loads `.env`, then starts the Express app on PORT (default 3021).
- * On listen, seeds participating departments if empty, email templates, and user-manual PDFs.
+ * On listen, seeds email templates and user-manual PDFs.
  */
 import "dotenv/config";
 import { createApp } from "./app.js";
 import { registerManualsFromDisk } from "./services/manualService.js";
-import { departmentService } from "./services/departmentService.js";
 import { seedEmailTemplates } from "./services/seedTemplates.js";
 import { errorMessage, logger } from "./utils/logger.js";
 import { verifySmtp } from "./utils/mail.js";
@@ -27,9 +26,6 @@ app.listen(port, listenHost, () => {
   logger.info("api", "DS Research Project API listening", {
     url: `http://${listenHost === "0.0.0.0" ? "localhost" : listenHost}:${port}`,
     env: process.env.NODE_ENV || "development",
-  });
-  void departmentService.ensureSeeded().catch((error) => {
-    logger.error("departments", "Could not seed participating departments", {}, error);
   });
   void seedEmailTemplates().catch((error) => {
     logger.error("mail", "Could not seed email templates", {}, error);

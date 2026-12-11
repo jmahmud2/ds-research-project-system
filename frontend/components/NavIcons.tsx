@@ -33,15 +33,6 @@ export function navIcon(href: string) {
       </Icon>
     );
   }
-  if (href.includes("/departments")) {
-    return (
-      <Icon>
-        <path d="M4 20V8l8-4 8 4v12" />
-        <path d="M9 20v-6h6v6" />
-        <path d="M4 20h16" />
-      </Icon>
-    );
-  }
   if (href.includes("/users")) {
     return (
       <Icon>

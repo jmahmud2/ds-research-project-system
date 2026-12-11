@@ -1,6 +1,6 @@
 "use client";
 
-/** Staff Stage Management: academic year, term, dated stages, archive this term. */
+/** Staff Stage Management: academic year, Sem B then Summer, dated stages, archive this term. */
 import { useEffect, useState } from "react";
 import { EditIconButton } from "@/components/ActionIcons";
 import { PageCopyright, PageCrumb } from "@/components/PageChrome";
@@ -22,18 +22,19 @@ type Snapshot = {
   academicYear: string;
   term: string | null;
   termLabel: string;
+  nextTerm: string | null;
+  nextTermLabel: string;
+  archivedTerms: string[];
+  yearComplete: boolean;
   yearReady: boolean;
   pendingCount: number;
   acceptedCount: number;
   canArchive: boolean;
+  quotasReady: boolean;
+  missingQuotaNames: string[];
   hint: string;
   stages: Stage[];
 };
-
-const TERMS = [
-  { value: "SEM_B", label: "Sem B" },
-  { value: "SUMMER", label: "Summer" },
-];
 
 function formatDate(value: string | null) {
   if (!value) return "Not set";
@@ -46,7 +47,6 @@ function formatDate(value: string | null) {
 export default function StagesPage() {
   const [data, setData] = useState<Snapshot | null>(null);
   const [year, setYear] = useState("");
-  const [term, setTerm] = useState("SEM_B");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,6 @@ export default function StagesPage() {
     const next = await api<Snapshot>("/api/settings/windows");
     setData(next);
     setYear(next.academicYear || currentAcademicYear());
-    if (next.term) setTerm(next.term);
   }
 
   useEffect(() => {
@@ -84,10 +83,11 @@ export default function StagesPage() {
       <PageCrumb items={["Stage Management"]} />
       <h1 className="text-2xl font-semibold">Stage Management</h1>
       <p className="mb-6 mt-1 text-sm text-slate-600">
-        Set the academic year and term (Sem B or Summer only), then set the start and end dates for each stage. A stage
-        is open on those calendar days. Allocate group quotas on Supervision Quota before topic entry can open. There is
-        one term at a time. Archive this term when you are finished: accepted groups are stored, live topics and groups
-        are cleared, and the year is reset.
+        First set the academic year. Then allocate a group quota to every active professor on Supervision Quota. Only
+        after that can you set stage start and end dates. A stage is open on those calendar days. Terms always run Sem B,
+        then Summer. Archive this term when you are finished: accepted groups are stored, every student is removed from
+        User Management, groups are cleared, topics are kept, and every professor’s allocated quota is reset to 0. After
+        Sem B, Summer opens (allocate quotas again, then upload the next students). After Summer, the year is complete.
       </p>
       {data?.hint ? <p className="mb-4 text-sm text-slate-700">{data.hint}</p> : null}
       {message ? <p className="mb-4 text-sm text-emerald-700">{message}</p> : null}
@@ -101,9 +101,9 @@ export default function StagesPage() {
             () =>
               api("/api/settings/term", {
                 method: "PUT",
-                body: JSON.stringify({ academicYear: year.trim(), term }),
+                body: JSON.stringify({ academicYear: year.trim() }),
               }),
-            "Academic year and term saved. Set the stage dates below.",
+            "Academic year saved. The term follows Sem B, then Summer.",
           );
         }}
       >
@@ -111,10 +111,19 @@ export default function StagesPage() {
           <span className="mb-1 block text-sm text-slate-700">Academic Year:</span>
           <Select value={year} onChange={setYear} options={academicYearOptions(year)} className="w-56" />
         </label>
-        <label className="block">
-          <span className="mb-1 block text-sm text-slate-700">Term:</span>
-          <Select value={term} onChange={setTerm} options={TERMS} className="w-40" />
-        </label>
+        <p className="pb-1 text-sm text-slate-700">
+          Term:{" "}
+          <span className="font-medium">
+            {data?.yearReady ? data.termLabel : data?.nextTermLabel || "Sem B"}
+          </span>
+          <span className="ml-2 text-slate-500">
+            {data?.term === "SEM_B"
+              ? "Summer opens after you archive Sem B."
+              : data?.term === "SUMMER"
+                ? "This is the last term for the year."
+                : "The year starts at Sem B."}
+          </span>
+        </p>
         <Button type="submit" disabled={busy}>
           Update
         </Button>
@@ -154,7 +163,20 @@ export default function StagesPage() {
                     <td className="whitespace-nowrap px-4 py-3">{formatDate(stage.endDate)}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end">
-                        <EditIconButton href={`/staff/stages/${stage.id}/edit`} />
+                        {data?.quotasReady ? (
+                          <EditIconButton href={`/staff/stages/${stage.id}/edit`} />
+                        ) : (
+                          <span
+                            className="text-xs text-slate-400"
+                            title={
+                              data?.missingQuotaNames?.length
+                                ? `Allocate quotas first. Missing: ${data.missingQuotaNames.join(", ")}`
+                                : "Set the academic year, then allocate quotas, then edit dates."
+                            }
+                          >
+                            Quotas first
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -173,26 +195,35 @@ export default function StagesPage() {
             disabled={busy || !data?.canArchive}
             title={
               data?.canArchive
-                ? "Store accepted groups and clear this term."
+                ? "Store accepted groups, keep topics, and reset quotas to 0."
                 : "No stage can be open today. Waiting applications must be decided or withdrawn first."
             }
             className="rounded-md bg-[#ef5b5b] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#e04848] disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => {
-              if (!confirm("Archive this term? Accepted groups are stored. Live topics and groups are cleared.")) return;
+              if (
+                !confirm(
+                  data?.term === "SEM_B"
+                    ? "Archive Sem B? Accepted groups are stored. All students are removed from User Management, matching Capstone. Groups are cleared. Topics stay. Every professor’s allocated quota is reset to 0. Summer then opens; allocate quotas again, then upload the Summer students."
+                    : "Archive Summer? Accepted groups are stored. All remaining students are removed from User Management. Groups are cleared. Topics stay. Every professor’s allocated quota is reset to 0. This academic year is then complete.",
+                )
+              )
+                return;
               void run(
                 () => api("/api/archives", { method: "POST", body: "{}" }),
-                "This term is archived. Stage dates are cleared.",
+                data?.term === "SEM_B"
+                  ? "Sem B is archived. Summer is now the current term. Allocate quotas again, then set the stage dates."
+                  : "Summer is archived. This academic year is complete. Allocate quotas again when you start the next year.",
               );
             }}
           >
-            Archive This Term
+            Archive {data?.termLabel || "This Term"}
           </button>
         </div>
         <p className="text-sm text-slate-500">
           {data
             ? `${data.acceptedCount} accepted group${data.acceptedCount === 1 ? "" : "s"}, ${data.pendingCount} waiting.`
             : ""}{" "}
-          Use this after the term is finished, in place of opening another round.
+          Use this after the term is finished. Empty terms can still be archived so the next one can open.
         </p>
       </div>
       <PageCopyright />

@@ -1,5 +1,5 @@
 /**
- * Supervision quota is groups per academic year (Sem B and Summer).
+ * Supervision quota is groups per term. Archive sets allocated back to 0.
  * Session topic-entry cannot open until every active professor has allocated > 0.
  * Inactive professors' topics are hidden from students.
  */
@@ -109,15 +109,16 @@ export const quotaService = {
     });
   },
 
-  async assertSessionQuotasReady() {
-    const year = await currentAcademicYear();
+  async missingActiveAllocations(year?: string) {
+    const academicYear = year ?? parseAcademicYear((await prisma.setting.findUnique({ where: { key: YEAR_KEY } }))?.value);
+    if (!academicYear) return [] as string[];
     const teachers = await prisma.user.findMany({
       where: { role: "teacher" },
       select: { id: true, firstName: true, lastName: true },
     });
-    const quotas = await prisma.teacherQuota.findMany({ where: { academicYear: year } });
+    const quotas = await prisma.teacherQuota.findMany({ where: { academicYear } });
     const byTeacher = new Map(quotas.map((row) => [row.teacherId, row]));
-    const missing = teachers
+    return teachers
       .filter((teacher) => {
         const row = byTeacher.get(teacher.id);
         const status = row?.status ?? "active";
@@ -125,14 +126,19 @@ export const quotaService = {
         return status === "active" && allocated < 1;
       })
       .map((teacher) => teacherDisplayName(teacher.firstName, teacher.lastName));
+  },
+
+  async assertSessionQuotasReady() {
+    const year = await currentAcademicYear();
+    const missing = await this.missingActiveAllocations(year);
     if (missing.length === 0) return;
-    logger.warn("quota", "Topic-entry blocked: active professors still have zero allocated groups", {
+    logger.warn("quota", "Stage dates blocked: active professors still have zero allocated groups", {
       year,
       missing: missing.join(", "),
     });
     throw new AppError(
       400,
-      `Allocate a group quota to every active professor before opening topic entry. Missing: ${missing.join(", ")}`,
+      `Allocate a group quota to every active professor before starting Stage Management dates. Missing: ${missing.join(", ")}`,
       "QUOTA_INCOMPLETE",
     );
   },
@@ -144,8 +150,8 @@ export const quotaService = {
       throw new AppError(
         400,
         budget.maxForProject <= 0
-          ? `No remaining group quota. This professor may supervise ${budget.allocated} group${budget.allocated === 1 ? "" : "s"} this year and already assigned ${budget.used} across topics.`
-          : `This topic can take at most ${budget.maxForProject} group${budget.maxForProject === 1 ? "" : "s"}. The professor may supervise ${budget.allocated} group${budget.allocated === 1 ? "" : "s"} this year and already assigned ${budget.used - currentQuota} on other topics.`,
+          ? `No remaining group quota. This professor may supervise ${budget.allocated} group${budget.allocated === 1 ? "" : "s"} this term and already assigned ${budget.used} across topics.`
+          : `This topic can take at most ${budget.maxForProject} group${budget.maxForProject === 1 ? "" : "s"}. The professor may supervise ${budget.allocated} group${budget.allocated === 1 ? "" : "s"} this term and already assigned ${budget.used - currentQuota} on other topics.`,
         "TEACHER_QUOTA_EXCEEDED",
       );
     }

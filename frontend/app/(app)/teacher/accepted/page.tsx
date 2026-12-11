@@ -32,7 +32,7 @@ export default function TeacherAcceptedPage() {
         />
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <ApplicationTable rows={rows} />
+      <ApplicationTable rows={rows} membersHref={(row) => `/teacher/accepted/${row.id}/members`} />
     </div>
   );
 }

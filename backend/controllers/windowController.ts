@@ -10,7 +10,7 @@ export async function get(_req: Request, res: Response) {
 }
 
 export async function setTerm(req: Request, res: Response) {
-  const input = z.object({ academicYear: z.string().min(1), term: z.string().min(1) }).parse(req.body);
+  const input = z.object({ academicYear: z.string().min(1), term: z.string().optional() }).parse(req.body);
   res.json(await settingsService.setTerm(input.academicYear, input.term));
 }
 

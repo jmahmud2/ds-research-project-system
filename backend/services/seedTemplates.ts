@@ -150,6 +150,64 @@ City University of Hong Kong
 `,
   },
   {
+    name: TemplateName.projectResult,
+    subject: "Your research project placement",
+    body: `Dear {student_name},
+
+You have been placed on the following research project:
+
+Topic: {topic_title}
+Group: {group_name}
+Supervisor: Professor {supervisor_name}
+
+Please log in to the DS Research Project System to view the details.
+
+Log in here: {system_link}
+
+The user manual for your role is attached.
+
+Regards,
+Department of Data Science
+City University of Hong Kong
+`,
+  },
+  {
+    name: TemplateName.projectResultSupervisor,
+    subject: "Accepted research project groups",
+    body: `Dear Professor {supervisor_name},
+
+Please find the groups accepted on your research project topics:
+
+{project_list}
+
+You can review the same list under Accepted Groups after you log in.
+
+Log in here: {system_link}
+
+The user manual for your role is attached.
+
+Regards,
+Department of Data Science
+City University of Hong Kong
+`,
+  },
+  {
+    name: TemplateName.unassignedReminder,
+    subject: "You do not yet have a research project placement",
+    body: `Dear {student_name},
+
+You do not yet have an accepted research project group. Please log in, form or join a group, and apply while applications are open. Staff may also record a leftover placement.
+
+Log in here: {system_link}
+
+The user manual for your role is attached.
+
+Regards,
+Department of Data Science
+City University of Hong Kong
+`,
+  },
+  {
     name: TemplateName.teacherQuotaAllocated,
     subject: "Your research project group quota for {year_label}",
     body: `Dear {name},
@@ -158,7 +216,7 @@ Staff have allocated your supervision quota for academic year {year_label}.
 
 Allocated groups: {allocated}
 
-This is the total number of groups you may supervise across all of your topics in Sem B and Summer. Please log in to Topic Management and set each topic’s group quota so the sum does not exceed this allowance.
+This is the total number of groups you may supervise across all of your topics this term. Please log in to Topic Management and set each topic’s group quota so the sum does not exceed this allowance. After a term is archived, staff allocate quota again before the next term.
 
 Log in here: {system_link}
 

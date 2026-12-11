@@ -1,7 +1,21 @@
 import type { Term } from "@prisma/client";
 
-/** Research project runs in Sem B or Summer only (Naomi: DSC6002 Sem B or Summer; DSC6022 Sem B). */
+/** Research project runs Sem B, then Summer. Staff cannot skip or reverse that order. */
 export const TERMS = ["SEM_B", "SUMMER"] as const;
+
+export type ResearchTerm = (typeof TERMS)[number];
+
+/** First term that is not yet archived for a year. Null means Sem B and Summer are both done. */
+export function nextTerm(archived: Array<Term | string | null | undefined>): ResearchTerm | null {
+  const done = new Set(archived.filter(Boolean));
+  if (!done.has("SEM_B")) return "SEM_B";
+  if (!done.has("SUMMER")) return "SUMMER";
+  return null;
+}
+
+export function termSummary(archived: Array<Term | string | null | undefined>) {
+  return TERMS.filter((code) => archived.includes(code)).map((code) => TERM_LABELS[code]).join(", ");
+}
 
 export const TERM_LABELS: Record<Term, string> = {
   SEM_A: "Sem A",

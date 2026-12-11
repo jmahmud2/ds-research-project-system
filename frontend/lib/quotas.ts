@@ -1,4 +1,4 @@
-/** Topic groupQuota cannot exceed the professor's remaining year allocation. */
+/** Topic groupQuota cannot exceed the professor's remaining term allocation. */
 export const TOPIC_QUOTA_HELP =
   "Maximum number of groups you will take under this topic";
 
@@ -19,7 +19,7 @@ export function quotaHint(budget: QuotaBudget | null, audience: "self" | "staff"
   if (budget.maxForProject <= 0) {
     return `No remaining group quota. Allocated ${budget.allocated}, already assigned ${budget.used} across ${whose} topics.`;
   }
-  return `${who} may supervise ${budget.allocated} group${budget.allocated === 1 ? "" : "s"} this year. ${budget.used} already assigned across topics. This topic can take at most ${budget.maxForProject}.`;
+  return `${who} may supervise ${budget.allocated} group${budget.allocated === 1 ? "" : "s"} this term. ${budget.used} already assigned across topics. This topic can take at most ${budget.maxForProject}.`;
 }
 
 export function defaultTopicQuota(budget: QuotaBudget | null, fallback = 1) {

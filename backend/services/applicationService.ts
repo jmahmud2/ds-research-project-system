@@ -60,6 +60,7 @@ function mailExtras(row: AppRow, extra: Record<string, string> = {}) {
     EID: row.group.leader.eid,
     supervisor_firstname: row.topic.owner.firstName,
     supervisor_lastname: row.topic.owner.lastName,
+    supervisor_name: teacherDisplayName(row.topic.owner.firstName, row.topic.owner.lastName),
     ...extra,
   };
 }
@@ -98,6 +99,19 @@ async function notifyWithdrawnOwners(withdrawn: AppRow[], acceptedTitle: string)
 }
 
 export const applicationService = {
+  /** One application for the members page. Staff any row; professor own topic; student own group. */
+  async getOne(actor: { id: number; role: string }, id: number) {
+    const row = await prisma.application.findUnique({ where: { id }, include });
+    if (!row) throw new AppError(404, "Application not found.", "NOT_FOUND");
+    if (actor.role === "staff") return shapeApplication(row);
+    if (actor.role === "teacher" && row.topic.ownerId === actor.id) return shapeApplication(row);
+    if (actor.role === "student") {
+      const membership = await prisma.groupMember.findUnique({ where: { userId: actor.id } });
+      if (membership && membership.groupId === row.groupId) return shapeApplication(row);
+    }
+    throw new AppError(403, "You cannot view this application.", "FORBIDDEN");
+  },
+
   async forGroup(userId: number) {
     const membership = await prisma.groupMember.findUnique({ where: { userId } });
     if (!membership) return [];
@@ -136,8 +150,8 @@ export const applicationService = {
     return {
       headers: [
         "Group",
-        "Course",
         "Programme",
+        "Course",
         "Leader",
         "Leader EID",
         "Members",
@@ -150,8 +164,8 @@ export const applicationService = {
       ],
       rows: rows.map((row) => [
         row.group.name,
-        row.group.course,
         row.group.programme,
+        row.group.course,
         row.group.leader.name,
         row.group.leader.eid,
         row.group.members.map((member) => `${member.name} (${member.eid})`).join("; "),
@@ -313,6 +327,80 @@ export const applicationService = {
     await notifyMembers(TemplateName.applicationAccepted, created.row);
     await notifyWithdrawnOwners(created.withdrawn, created.row.topic.title);
     return shapeApplication(created.row);
+  },
+
+  /** Students with no accepted group, for leftover placement (Capstone unassigned list). */
+  async unassignedStudents() {
+    const placed = await prisma.application.findMany({
+      where: { status: "accepted" },
+      include: { group: { include: { members: true } } },
+    });
+    const placedIds = [...new Set(placed.flatMap((row) => row.group.members.map((member) => member.userId)))];
+    return prisma.user.findMany({
+      where: placedIds.length ? { role: "student", id: { notIn: placedIds } } : { role: "student" },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    });
+  },
+
+  /** Staff bulk result mail: every accepted student, then one list per professor. */
+  async notifyAcceptedResults() {
+    const rows = await prisma.application.findMany({
+      where: { status: "accepted" },
+      include,
+      orderBy: { id: "asc" },
+    });
+    const emailed = new Set<number>();
+    for (const row of rows) {
+      for (const member of row.group.members) {
+        if (emailed.has(member.user.id)) continue;
+        emailed.add(member.user.id);
+        await notifyUser(TemplateName.projectResult, member.user, {
+          ...mailExtras(row),
+          student_name: personDisplayName(member.user.firstName, member.user.lastName),
+        });
+      }
+    }
+    const byTeacher = new Map<number, AppRow[]>();
+    for (const row of rows) {
+      const list = byTeacher.get(row.topic.ownerId) ?? [];
+      list.push(row);
+      byTeacher.set(row.topic.ownerId, list);
+    }
+    let teachers = 0;
+    for (const list of byTeacher.values()) {
+      const owner = list[0].topic.owner;
+      const project_list = list
+        .map((row) => `${row.topic.title}: ${row.group.name} (${membersText(row.group.members)})`)
+        .join("\n");
+      await notifyUser(TemplateName.projectResultSupervisor, owner, {
+        supervisor_name: teacherDisplayName(owner.firstName, owner.lastName),
+        project_list,
+      });
+      teachers += 1;
+    }
+    return { students: emailed.size, teachers };
+  },
+
+  async notifyUnassigned() {
+    const students = await applicationService.unassignedStudents();
+    for (const student of students) {
+      await notifyUser(TemplateName.unassignedReminder, student, {
+        student_name: personDisplayName(student.firstName, student.lastName),
+      });
+    }
+    return { sent: students.length };
+  },
+
+  async deleteMany(ids: number[]) {
+    const uniqueIds = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))];
+    if (uniqueIds.length === 0) {
+      throw new AppError(400, "Select at least one application.", "NOTHING_SELECTED");
+    }
+    const result = await prisma.application.updateMany({
+      where: { id: { in: uniqueIds } },
+      data: { status: "withdrawn", decidedAt: new Date() },
+    });
+    return { deleted: result.count };
   },
 };
 

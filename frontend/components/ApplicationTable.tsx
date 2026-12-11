@@ -1,6 +1,8 @@
 "use client";
 
+/** Application rows. Group Members is a View Members button, matching Capstone accepted groups. */
 import { useMemo, useState } from "react";
+import { ViewMembersButton } from "@/components/ActionIcons";
 import { SearchField, ShowingLine, filterBySearch } from "@/components/ListChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { memberLine, statusLabel, type Application } from "@/lib/types";
@@ -9,10 +11,16 @@ export function ApplicationTable({
   rows,
   empty = "No data available in table",
   actions,
+  membersHref,
+  selected,
+  onSelectedChange,
 }: {
   rows: Application[];
   empty?: string;
   actions?: (row: Application) => React.ReactNode;
+  membersHref: (row: Application) => string;
+  selected?: number[];
+  onSelectedChange?: (ids: number[]) => void;
 }) {
   const [search, setSearch] = useState("");
   const filtered = useMemo(
@@ -21,57 +29,84 @@ export function ApplicationTable({
         rows,
         search,
         (row) =>
-          `${row.group.name} ${row.group.leader.name} ${row.group.course} ${memberLine(row.group)} ${row.topic.title} ${row.topic.owner.name} ${statusLabel(row.status)}`,
+          `${row.group.name} ${row.group.leader.name} ${row.group.course} ${row.group.programme} ${memberLine(row.group)} ${row.topic.title} ${row.topic.description} ${row.topic.owner.name} ${statusLabel(row.status)}`,
       ),
     [rows, search],
   );
-  const cols = actions ? 8 : 7;
+  const showActions = Boolean(actions && rows.some((row) => actions(row) != null));
+  const selectable = Boolean(onSelectedChange);
+  const visibleIds = filtered.map((row) => row.id);
+  const allChecked = selectable && visibleIds.length > 0 && visibleIds.every((id) => selected?.includes(id));
+  const colCount = (showActions ? 10 : 9) + (selectable ? 1 : 0);
   return (
     <>
       <SearchField value={search} onChange={setSearch} />
       <ScrollTable>
-        <table className={tableClass}>
+        <table className={`${tableClass} min-w-[72rem] table-fixed`}>
           <thead className={tableHeadClass}>
             <tr>
-              <th className="px-3 py-2.5 text-left">Group</th>
-              <th className="px-3 py-2.5 text-left">Course</th>
-              <th className="px-3 py-2.5 text-left">Members</th>
-              <th className="px-3 py-2.5 text-left">Topic</th>
-              <th className="px-3 py-2.5 text-left">Supervisor</th>
-              <th className="px-3 py-2.5 text-left">Status</th>
-              <th className="px-3 py-2.5 text-left">Submitted</th>
-              {actions ? <th className="px-3 py-2.5 text-right">Actions</th> : null}
+              {selectable ? (
+                <th className="w-10 px-3 py-2.5 text-center">
+                  <input
+                    type="checkbox"
+                    checked={allChecked}
+                    onChange={() =>
+                      onSelectedChange?.(allChecked ? (selected ?? []).filter((id) => !visibleIds.includes(id)) : [...new Set([...(selected ?? []), ...visibleIds])])
+                    }
+                  />
+                </th>
+              ) : null}
+              <th className="w-40 px-3 py-2.5 text-left">Group Name</th>
+              <th className="w-36 px-3 py-2.5 text-left">Group Members</th>
+              <th className="w-[26%] px-3 py-2.5 text-left">Topic Title</th>
+              <th className="w-[26%] px-3 py-2.5 text-left">Description</th>
+              <th className="w-24 px-3 py-2.5 text-left">Programme</th>
+              <th className="w-24 px-3 py-2.5 text-left">Course</th>
+              <th className="w-44 px-3 py-2.5 text-left">Supervisor</th>
+              <th className="w-24 px-3 py-2.5 text-left">Status</th>
+              <th className="w-28 px-3 py-2.5 text-left">Submitted</th>
+              {showActions ? <th className="w-36 px-3 py-2.5 text-right">Actions</th> : null}
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td className="px-3 py-8 text-center text-slate-500" colSpan={cols}>
+                <td className="px-3 py-8 text-center text-slate-500" colSpan={colCount}>
                   {empty}
                 </td>
               </tr>
             ) : (
               filtered.map((row) => (
                 <tr key={row.id} className="border-t align-top text-slate-700">
-                  <td className="px-3 py-2.5">
-                    <div className="font-medium">{row.group.name}</div>
-                    <div className="text-xs text-slate-500">Leader {row.group.leader.name}</div>
+                  {selectable ? (
+                    <td className="px-3 py-2.5 text-center">
+                      <input
+                        type="checkbox"
+                        checked={selected?.includes(row.id) ?? false}
+                        onChange={(e) =>
+                          onSelectedChange?.(
+                            e.target.checked
+                              ? [...new Set([...(selected ?? []), row.id])]
+                              : (selected ?? []).filter((id) => id !== row.id),
+                          )
+                        }
+                      />
+                    </td>
+                  ) : null}
+                  <td className="overflow-hidden break-words px-3 py-2.5">{row.group.name}</td>
+                  <td className="overflow-hidden px-3 py-2.5">
+                    <ViewMembersButton href={membersHref(row)} />
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
-                    {row.group.course}
-                    <div className="text-xs text-slate-500">{row.group.programme}</div>
-                  </td>
-                  <td className="max-w-xs px-3 py-2.5 text-sm">{memberLine(row.group)}</td>
-                  <td className="px-3 py-2.5">
-                    <div className="font-medium">{row.topic.title}</div>
-                    <div className="mt-1 max-w-sm text-xs text-slate-500">{row.topic.description}</div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">{row.topic.owner.name}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5">{statusLabel(row.status)}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-sm">{row.createdAt.slice(0, 10)}</td>
-                  {actions ? (
-                    <td className="whitespace-nowrap px-3 py-2.5">
-                      <div className="flex justify-end gap-2">{actions(row)}</div>
+                  <td className="overflow-hidden break-words px-3 py-2.5 font-medium">{row.topic.title}</td>
+                  <td className="overflow-hidden break-words px-3 py-2.5 text-sm">{row.topic.description || "—"}</td>
+                  <td className="overflow-hidden px-3 py-2.5">{row.group.programme}</td>
+                  <td className="overflow-hidden px-3 py-2.5">{row.group.course}</td>
+                  <td className="overflow-hidden break-words px-3 py-2.5">{row.topic.owner.name}</td>
+                  <td className="overflow-hidden px-3 py-2.5">{statusLabel(row.status)}</td>
+                  <td className="overflow-hidden px-3 py-2.5 text-sm">{row.createdAt.slice(0, 10)}</td>
+                  {showActions ? (
+                    <td className="overflow-hidden px-3 py-2.5">
+                      <div className="flex justify-end gap-2">{actions?.(row)}</div>
                     </td>
                   ) : null}
                 </tr>

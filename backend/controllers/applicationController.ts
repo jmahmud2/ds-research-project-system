@@ -5,6 +5,12 @@ import { applicationService } from "../services/applicationService.js";
 import { sessionActor } from "../utils/actor.js";
 import { sendCsv, sendXlsx } from "../utils/export.js";
 
+export async function getOne(req: Request, res: Response) {
+  const actor = sessionActor(req);
+  const application = await applicationService.getOne(actor, Number(req.params.id));
+  res.json({ application });
+}
+
 export async function mine(req: Request, res: Response) {
   res.json({ applications: await applicationService.forGroup(sessionActor(req).id) });
 }
@@ -78,4 +84,42 @@ export async function staffPlace(req: Request, res: Response) {
   const input = z.object({ groupId: z.coerce.number().int(), topicId: z.coerce.number().int() }).parse(req.body);
   const application = await applicationService.staffPlace(input.groupId, input.topicId);
   res.status(201).json({ application });
+}
+
+export async function unassigned(_req: Request, res: Response) {
+  const students = await applicationService.unassignedStudents();
+  res.json({
+    students: students.map((user) => ({
+      id: user.id,
+      eid: user.eid,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      studentId: user.studentId,
+      programme: user.programme,
+      course: user.course,
+    })),
+  });
+}
+
+export async function notifyResults(_req: Request, res: Response) {
+  res.json(await applicationService.notifyAcceptedResults());
+}
+
+export async function notifyUnassigned(_req: Request, res: Response) {
+  res.json(await applicationService.notifyUnassigned());
+}
+
+export async function removeMany(req: Request, res: Response) {
+  const body = z.object({ ids: z.array(z.number().int()) }).parse(req.body);
+  res.json(await applicationService.deleteMany(body.ids));
+}
+
+export async function exportStaff(req: Request, res: Response) {
+  const applications = await applicationService.staffList();
+  const { headers, rows } = applicationService.exportRows(applications);
+  if (req.query.format === "xlsx") {
+    await sendXlsx(res, "applications.xlsx", "Applications", headers, rows);
+    return;
+  }
+  sendCsv(res, "applications.csv", headers, rows);
 }

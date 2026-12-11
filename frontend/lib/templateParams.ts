@@ -22,6 +22,9 @@ const KNOWN: Record<string, string[]> = {
     "system_link",
   ],
   "Applications Window Open": ["name", "firstname", "lastname", "academic_year", "term", "system_link"],
+  "Project Result": ["student_name", "topic_title", "group_name", "supervisor_name", "system_link"],
+  "Project Result Supervisor": ["supervisor_name", "project_list", "system_link"],
+  "Unassigned Students Reminder": ["student_name", "system_link"],
 };
 
 export function templateParameters(name: string, subject: string, body: string) {

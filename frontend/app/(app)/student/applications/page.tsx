@@ -39,6 +39,7 @@ export default function MyApplicationsPage() {
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <ApplicationTable
         rows={rows}
+        membersHref={(row) => `/student/applications/${row.id}/members`}
         actions={(row) =>
           row.status === "pending" && me && row.group.leader.id === me.user.id ? (
             <Button

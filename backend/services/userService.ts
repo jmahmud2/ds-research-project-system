@@ -10,7 +10,6 @@ import { logger } from "../utils/logger.js";
 import { fillPlaceholders, sendDirectMail, sendTemplatedMail, systemLink } from "../utils/mail.js";
 import type { MailComposeOptions } from "../utils/mailCompose.js";
 import { normalizeLastName, personDisplayName, teacherDisplayName } from "../utils/names.js";
-import { departmentService } from "./departmentService.js";
 import { courseService } from "./courseService.js";
 import { programmeService } from "./programmeService.js";
 import { defaultPasswordFor, hashPassword } from "../utils/password.js";
@@ -31,10 +30,9 @@ const USER_SORT = [
   "lastAccess",
 ];
 
-/** Department is stored only on professor accounts. */
-async function departmentForRole(role: Role, raw?: string | null) {
-  if (role !== "teacher") return "";
-  return departmentService.resolve(raw);
+/** Professors are DS faculty. No participating-department catalog. */
+function departmentForRole(role: Role) {
+  return role === "teacher" ? "Data Science" : "";
 }
 
 function publicUser(user: {
@@ -162,14 +160,13 @@ export const userService = {
 
   userExportRows(users: ReturnType<typeof publicUser>[]) {
     return {
-      headers: ["EID", "Student ID", "Name", "Email", "Role", "Department", "Programme", "Course"],
+      headers: ["EID", "Student ID", "Name", "Email", "Role", "Programme", "Course"],
       rows: users.map((u) => [
         u.eid,
         u.studentId,
         personDisplayName(u.firstName, u.lastName),
         u.email,
         u.role,
-        u.department,
         u.programme,
         u.course,
       ]),
@@ -207,7 +204,7 @@ export const userService = {
         firstName: input.firstName.trim(),
         lastName: normalizeLastName(input.lastName),
         role: input.role,
-        department: await departmentForRole(input.role, input.department),
+        department: departmentForRole(input.role),
         programme: programme?.name ?? null,
         course: course?.code ?? null,
         passwordHash: await hashPassword(password),
@@ -315,10 +312,7 @@ export const userService = {
         lastName: input.lastName ? normalizeLastName(input.lastName) : undefined,
         studentId: input.studentId === undefined ? undefined : input.studentId?.trim() || null,
         role: nextRole,
-        department:
-          nextRole === "teacher"
-            ? await departmentForRole("teacher", input.department === undefined ? existing.department : input.department)
-            : "",
+        department: departmentForRole(nextRole),
         programme: programme?.name ?? null,
         course: course?.code ?? null,
         ...(password

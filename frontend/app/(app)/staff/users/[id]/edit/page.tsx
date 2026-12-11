@@ -17,7 +17,6 @@ type User = {
   firstName: string;
   lastName: string;
   role: string;
-  department: string;
   programme: string | null;
   course: string | null;
   password?: string;
@@ -29,23 +28,11 @@ export default function EditUserPage() {
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [departments, setDepartments] = useState<string[]>(["Data Science"]);
   const [programmes, setProgrammes] = useState<StudyProgramme[]>([]);
   const [courses, setCourses] = useState<StudyCourse[]>([]);
 
   useEffect(() => {
-    api<{ user: User }>(`/api/users/${params.id}`).then((data) =>
-      setUser({
-        ...data.user,
-        department: data.user.department || "",
-      }),
-    );
-    api<{ departments: { name: string }[] }>("/api/departments")
-      .then((data) => {
-        const names = data.departments.map((row) => row.name);
-        setDepartments(names.length ? names : ["Data Science"]);
-      })
-      .catch(() => setDepartments(["Data Science"]));
+    api<{ user: User }>(`/api/users/${params.id}`).then((data) => setUser(data.user));
     api<{ programmes: StudyProgramme[] }>("/api/programmes")
       .then((data) => setProgrammes(data.programmes))
       .catch(() => setProgrammes([]));
@@ -75,7 +62,6 @@ export default function EditUserPage() {
                 lastName: user.lastName,
                 studentId: user.role === "student" ? user.studentId : null,
                 role: user.role,
-                department: user.role === "teacher" ? user.department.trim() : "",
                 password: user.password || undefined,
                 programme: user.role === "student" ? user.programme : null,
                 course: user.role === "student" ? user.course : null,
@@ -134,10 +120,6 @@ export default function EditUserPage() {
               setUser({
                 ...user,
                 role,
-                department:
-                  role === "teacher"
-                    ? user.department || (departments.includes("Data Science") ? "Data Science" : departments[0] ?? "")
-                    : "",
                 programme: role === "student" ? user.programme ?? programmes[0]?.name ?? null : null,
                 course: role === "student" ? user.course ?? courses[0]?.code ?? null : null,
               })
@@ -149,21 +131,6 @@ export default function EditUserPage() {
             ]}
           />
         </label>
-        {user.role === "teacher" ? (
-          <label className="block text-sm md:col-span-2">
-            <span className="mb-1 block">Department</span>
-            <Select
-              value={user.department}
-              onChange={(department) => setUser({ ...user, department })}
-              options={[
-                ...(user.department && !departments.includes(user.department)
-                  ? [{ value: user.department, label: user.department }]
-                  : []),
-                ...departments.map((department) => ({ value: department, label: department })),
-              ]}
-            />
-          </label>
-        ) : null}
         {user.role === "student" ? (
           <>
             <label className="block text-sm">

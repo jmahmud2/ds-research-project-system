@@ -1,12 +1,12 @@
 /**
- * One academic year and one term. Open/closed comes from Stage Management dates (calendar days).
- * Archiving the term resets the year and clears stage dates.
+ * One academic year. Terms run Sem B, then Summer. Open/closed comes from Stage Management dates.
+ * Archiving Sem B opens Summer. Archiving Summer resets the year.
  */
 import type { Term } from "@prisma/client";
 import { prisma } from "../database/index.js";
 import { AppError } from "../utils/errors.js";
 import { isStageOpenOn, parseDateInput, STAGE_TEMPLATES, StageCode } from "../utils/stages.js";
-import { formatAcademicYear, parseAcademicYear, parseTerm, termLabel } from "../utils/term.js";
+import { formatAcademicYear, nextTerm, parseAcademicYear, parseTerm, termLabel } from "../utils/term.js";
 import { TemplateName } from "../utils/templateNames.js";
 import { notifyUser } from "./notify.js";
 import { quotaService } from "./quotaService.js";
@@ -55,6 +55,10 @@ export type WindowSnapshot = {
   academicYear: string;
   term: Term | null;
   termLabel: string;
+  nextTerm: Term | null;
+  nextTermLabel: string;
+  archivedTerms: string[];
+  yearComplete: boolean;
   yearReady: boolean;
   topicsOpen: boolean;
   applicationsOpen: boolean;
@@ -62,9 +66,17 @@ export type WindowSnapshot = {
   pendingCount: number;
   acceptedCount: number;
   canArchive: boolean;
+  quotasReady: boolean;
+  missingQuotaNames: string[];
   hint: string;
   stages: ReturnType<typeof publicStage>[];
 };
+
+async function archivedTermsFor(year: string) {
+  if (!year) return [] as Term[];
+  const rows = await prisma.archive.findMany({ where: { academicYear: year }, select: { term: true } });
+  return rows.map((row) => row.term);
+}
 
 export const settingsService = {
   async resetLiveTerm() {
@@ -78,6 +90,9 @@ export const settingsService = {
     const termRow = await prisma.setting.findUnique({ where: { key: TERM_KEY } });
     const academicYear = parseAcademicYear(yearRow?.value) ?? "";
     const term = parseTerm(termRow?.value);
+    const archivedTerms = await archivedTermsFor(academicYear);
+    const upcoming = nextTerm(archivedTerms);
+    const yearComplete = Boolean(academicYear && upcoming === null);
     const yearReady = Boolean(academicYear && term);
     const byCode = new Map(stages.map((row) => [row.code, row]));
     const topicsOpen = yearReady && isStageOpenOn(byCode.get(StageCode.TEACHER_ENTER_TOPICS) ?? { startDate: null, endDate: null });
@@ -94,8 +109,14 @@ export const settingsService = {
       applicationsOpen ? "groups may apply" : "",
       selectOpen ? "professors may accept or reject" : "",
     ].filter(Boolean);
-    let hint = "Set the academic year and term, then set start and end dates on each stage.";
-    if (yearReady && openBits.length) {
+    let hint = "Set the academic year. Terms run Sem B, then Summer. Set start and end dates on each stage.";
+    const missingQuotaNames = academicYear ? await quotaService.missingActiveAllocations(academicYear) : [];
+    const quotasReady = yearReady && missingQuotaNames.length === 0;
+    if (yearComplete) {
+      hint = `${formatAcademicYear(academicYear)} is fully archived (Sem B and Summer). Set the next academic year to start Sem B.`;
+    } else if (yearReady && !quotasReady) {
+      hint = `${formatAcademicYear(academicYear)} ${termLabel(term)}. Allocate a group quota to every active professor on Supervision Quota before you can set stage dates. Missing: ${missingQuotaNames.join(", ")}.`;
+    } else if (yearReady && openBits.length) {
       hint = `${formatAcademicYear(academicYear)} ${termLabel(term)}: ${openBits.join("; ")}.`;
     } else if (yearReady) {
       hint = `${formatAcademicYear(academicYear)} ${termLabel(term)}. No stage is open today. You can archive this term when you are finished.`;
@@ -104,6 +125,10 @@ export const settingsService = {
       academicYear,
       term,
       termLabel: termLabel(term),
+      nextTerm: upcoming,
+      nextTermLabel: termLabel(upcoming),
+      archivedTerms: archivedTerms.map((code) => termLabel(code)),
+      yearComplete,
       yearReady,
       topicsOpen,
       applicationsOpen,
@@ -111,6 +136,8 @@ export const settingsService = {
       pendingCount,
       acceptedCount,
       canArchive: yearReady && !topicsOpen && !applicationsOpen && !selectOpen,
+      quotasReady,
+      missingQuotaNames,
       hint,
       stages: stages.map(publicStage),
     };
@@ -150,7 +177,7 @@ export const settingsService = {
       throw new AppError(400, "The start date must be on or before the end date.", "BAD_DATES");
     }
     const description = data.description?.trim() || existing.description;
-    if (existing.code === StageCode.TEACHER_ENTER_TOPICS && (startDate || endDate)) {
+    if (startDate || endDate) {
       await quotaService.assertSessionQuotasReady();
     }
     await prisma.stage.update({
@@ -162,20 +189,39 @@ export const settingsService = {
 
   async setTerm(academicYearRaw: unknown, termRaw: unknown) {
     const year = parseAcademicYear(academicYearRaw);
-    const term = parseTerm(termRaw);
     if (!year) throw new AppError(400, "Choose an academic year.", "BAD_YEAR");
-    if (!term) throw new AppError(400, "Choose Sem B or Summer. Research project is not offered in Sem A.", "BAD_TERM");
-    const archived = await prisma.archive.findFirst({ where: { academicYear: year, term } });
-    if (archived) {
-      throw new AppError(400, `${formatAcademicYear(year)} ${termLabel(term)} is already archived. Choose a different year or term.`, "TERM_ARCHIVED");
+    const archived = await archivedTermsFor(year);
+    const upcoming = nextTerm(archived);
+    if (!upcoming) {
+      throw new AppError(
+        400,
+        `${formatAcademicYear(year)} is fully archived (Sem B and Summer). Choose a new academic year.`,
+        "YEAR_ARCHIVED",
+      );
     }
+    const requested = parseTerm(termRaw);
+    if (requested && requested !== upcoming) {
+      throw new AppError(
+        400,
+        `Research project runs Sem B, then Summer. The next term for ${formatAcademicYear(year)} is ${termLabel(upcoming)}.`,
+        "TERM_SEQUENCE",
+      );
+    }
+    const term = upcoming;
     const current = await this.getWindows();
+    if (current.yearReady && current.academicYear && current.academicYear !== year && !current.yearComplete) {
+      throw new AppError(
+        400,
+        `Finish ${formatAcademicYear(current.academicYear)} first (Sem B, then Summer). Archive the current term before you change year.`,
+        "YEAR_IN_PROGRESS",
+      );
+    }
     const changing = current.academicYear !== year || current.term !== term;
     if (changing && current.yearReady) {
-      const live = await prisma.topic.count();
       const groups = await prisma.projectGroup.count();
-      if (live > 0 || groups > 0) {
-        throw new AppError(400, "Archive this term before you change the academic year or term.", "LIVE_DATA");
+      const apps = await prisma.application.count();
+      if (groups > 0 || apps > 0) {
+        throw new AppError(400, "Archive this term before you change the academic year.", "LIVE_DATA");
       }
     }
     await prisma.setting.upsert({
@@ -191,6 +237,23 @@ export const settingsService = {
     if (changing) {
       await clearStageDates();
       await prisma.setting.deleteMany({ where: { key: MAILED_APPLY_KEY } });
+    }
+    if (current.academicYear && current.academicYear !== year) {
+      const teachers = await prisma.user.findMany({ where: { role: "teacher" }, select: { id: true } });
+      const previous = await prisma.teacherQuota.findMany({ where: { academicYear: current.academicYear } });
+      const statusByTeacher = new Map(previous.map((row) => [row.teacherId, row.status]));
+      for (const teacher of teachers) {
+        await prisma.teacherQuota.upsert({
+          where: { academicYear_teacherId: { academicYear: year, teacherId: teacher.id } },
+          create: {
+            academicYear: year,
+            teacherId: teacher.id,
+            allocated: 0,
+            status: statusByTeacher.get(teacher.id) ?? "active",
+          },
+          update: { allocated: 0, status: statusByTeacher.get(teacher.id) ?? "active" },
+        });
+      }
     }
     return this.getWindows();
   },

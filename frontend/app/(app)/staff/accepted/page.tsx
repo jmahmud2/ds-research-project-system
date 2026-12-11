@@ -1,106 +1,123 @@
 "use client";
 
-/** Accepted groups, plus a staff leftover placement that does not email the professor. */
+/** Staff accepted groups, matching Capstone Students Projects: notify, download, unassigned leftover. */
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApplicationTable } from "@/components/ApplicationTable";
 import { PageCrumb } from "@/components/PageChrome";
 import { DownloadButton } from "@/components/DownloadButton";
-import { Button, Select } from "@/components/ui";
+import { SelectVisibleButton } from "@/components/SelectVisibleButton";
+import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import type { Application, ProjectGroup, Topic } from "@/lib/types";
+import type { Application } from "@/lib/types";
 
 export default function AcceptedGroupsPage() {
+  const router = useRouter();
   const [rows, setRows] = useState<Application[]>([]);
-  const [groups, setGroups] = useState<ProjectGroup[]>([]);
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [groupId, setGroupId] = useState("");
-  const [topicId, setTopicId] = useState("");
+  const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const [accepted, unplaced, topicRows] = await Promise.all([
-      api<{ applications: Application[] }>("/api/applications/accepted-all"),
-      api<{ groups: ProjectGroup[] }>("/api/groups/unplaced"),
-      api<{ topics: Topic[] }>("/api/topics"),
-    ]);
+    const accepted = await api<{ applications: Application[] }>("/api/applications/accepted-all");
     setRows(accepted.applications);
-    setGroups(unplaced.groups);
-    setTopics(topicRows.topics);
-    setGroupId(unplaced.groups[0] ? String(unplaced.groups[0].id) : "");
-    setTopicId(topicRows.topics[0] ? String(topicRows.topics[0].id) : "");
+    setSelected([]);
   }
 
   useEffect(() => {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load accepted groups"));
   }, []);
 
+  const allChecked = rows.length > 0 && rows.every((row) => selected.includes(row.id));
+
   return (
     <div className="space-y-4">
       <PageCrumb items={["Accepted Groups"]} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Accepted Groups</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Groups a supervisor has accepted. You can also record a leftover placement. That professor is not emailed.
-          </p>
-        </div>
+      <h1 className="text-2xl font-semibold">Accepted Groups</h1>
+      <p className="mt-1 text-sm text-slate-600">
+        This page shows all the student groups that have been accepted by a supervisor.
+      </p>
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
+        <li>
+          <span className="font-medium">Send Email to Students and Professors:</span> Notify all students and professors
+          about their placements.
+        </li>
+        <li>
+          <span className="font-medium">Download:</span> A CSV or Excel file can be obtained by clicking the Download
+          button.
+        </li>
+        <li>
+          <span className="font-medium">View Unassigned Students:</span> Review students without an accepted group.
+          Staff can notify them or record a leftover placement.
+        </li>
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <SelectVisibleButton
+          count={rows.length}
+          allChecked={allChecked}
+          onToggle={() => setSelected(allChecked ? [] : rows.map((row) => row.id))}
+        />
+        <Button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setMessage("");
+            setError("");
+            try {
+              const result = await api<{ students: number; teachers: number }>("/api/applications/notify-results", {
+                method: "POST",
+              });
+              setMessage(`Notified ${result.students} student(s) and ${result.teachers} professor(s).`);
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : "Could not send emails");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Send Email to Students and Professors
+        </Button>
         <DownloadButton
+          label="Download"
           csv={{ path: "/api/applications/accepted-all/export?format=csv", filename: "accepted-groups.csv" }}
           xlsx={{ path: "/api/applications/accepted-all/export?format=xlsx", filename: "accepted-groups.xlsx" }}
         />
+        <Button onClick={() => router.push("/staff/accepted/unassigned")}>View Unassigned Students</Button>
+        <Button
+          variant="danger"
+          className="bg-[#ef5b5b] hover:bg-[#e04848]"
+          disabled={busy}
+          onClick={async () => {
+            if (selected.length === 0) {
+              setError("Select at least one accepted group.");
+              return;
+            }
+            if (!confirm(`Delete ${selected.length} accepted group(s)? Those students become unassigned again.`)) return;
+            setBusy(true);
+            setError("");
+            setMessage("");
+            try {
+              await api("/api/applications/delete", { method: "POST", body: JSON.stringify({ ids: selected }) });
+              await load();
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : "Could not delete the selected groups");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Delete
+        </Button>
       </div>
       {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <form
-        className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!groupId || !topicId) {
-            setError("Choose a group and a topic.");
-            return;
-          }
-          setBusy(true);
-          setError("");
-          setMessage("");
-          try {
-            await api("/api/applications/staff", {
-              method: "POST",
-              body: JSON.stringify({ groupId: Number(groupId), topicId: Number(topicId) }),
-            });
-            setMessage("Placement recorded.");
-            await load();
-          } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Could not record the placement");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <label className="block text-sm">
-          <span className="mb-1 block text-slate-700">Group Not Yet Placed:</span>
-          <Select
-            value={groupId}
-            onChange={setGroupId}
-            options={groups.length ? groups.map((group) => ({ value: String(group.id), label: `${group.name} (${group.course})` })) : [{ value: "", label: "No group waiting" }]}
-            className="min-w-56"
-          />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block text-slate-700">Topic:</span>
-          <Select
-            value={topicId}
-            onChange={setTopicId}
-            options={topics.length ? topics.map((topic) => ({ value: String(topic.id), label: topic.title })) : [{ value: "", label: "No topics" }]}
-            className="min-w-56"
-          />
-        </label>
-        <Button type="submit" disabled={busy || !groups.length || !topics.length}>
-          Record Placement
-        </Button>
-      </form>
-      <ApplicationTable rows={rows} />
+      <ApplicationTable
+        rows={rows}
+        membersHref={(row) => `/staff/accepted/${row.id}/members`}
+        selected={selected}
+        onSelectedChange={setSelected}
+      />
     </div>
   );
 }

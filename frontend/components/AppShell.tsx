@@ -17,7 +17,6 @@ const NAV = {
   staff: [
     ["Dashboard", "/dashboard"],
     ["User Management", "/staff/users"],
-    ["Participating Departments", "/staff/departments"],
     ["Programme Management", "/staff/programmes"],
     ["Course Management", "/staff/courses"],
     ["Stage Management", "/staff/stages"],
@@ -25,7 +24,7 @@ const NAV = {
     ["Topic Management", "/staff/topics"],
     ["Applications", "/staff/applications"],
     ["Accepted Groups", "/staff/accepted"],
-    ["Archives", "/staff/archives"],
+    ["Academic Year", "/staff/archives"],
     ["User Manual Management", "/staff/manuals"],
     ["Email Templates", "/staff/templates"],
     ["Email Log", "/staff/logs"],

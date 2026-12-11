@@ -29,6 +29,7 @@ export default function TeacherRejectedPage() {
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <ApplicationTable
         rows={rows}
+        membersHref={(row) => `/teacher/rejected/${row.id}/members`}
         actions={(row) => (
           <Button
             onClick={async () => {

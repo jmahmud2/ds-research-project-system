@@ -56,10 +56,12 @@ export default function MyGroupPage() {
               <dd className="text-lg">{group.name}</dd>
             </div>
             <div>
+              <dt className="text-sm font-semibold text-slate-500">Programme</dt>
+              <dd className="text-lg">{group.programme}</dd>
+            </div>
+            <div>
               <dt className="text-sm font-semibold text-slate-500">Course</dt>
-              <dd className="text-lg">
-                {group.programme} · {group.course}
-              </dd>
+              <dd className="text-lg">{group.course}</dd>
             </div>
           </dl>
           <ScrollTable>
