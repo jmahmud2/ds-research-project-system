@@ -17,6 +17,7 @@ import { settingsService } from "./settingsService.js";
 const YEAR_KEY = "cycle.academicYear";
 const TERM_KEY = "cycle.term";
 const MAILED_APPLY_KEY = "mailed.applications";
+const MAILED_RESULTS_KEY = "mailed.selectResults";
 
 type ArchiveRow = {
   id: number;
@@ -350,7 +351,7 @@ export const archiveService = {
       // Sem B leftover students are not kept; staff upload the Summer cohort afterwards.
       await tx.user.deleteMany({ where: { role: "student" } });
       await tx.stage.updateMany({ data: { startDate: null, endDate: null } });
-      await tx.setting.deleteMany({ where: { key: MAILED_APPLY_KEY } });
+      await tx.setting.deleteMany({ where: { key: { in: [MAILED_APPLY_KEY, MAILED_RESULTS_KEY] } } });
       if (term === "SUMMER") {
         await tx.setting.deleteMany({ where: { key: { in: [YEAR_KEY, TERM_KEY] } } });
       } else {

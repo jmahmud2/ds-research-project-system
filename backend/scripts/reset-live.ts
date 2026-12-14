@@ -14,7 +14,7 @@ async function main() {
   await prisma.teacherQuota.deleteMany();
   await prisma.stage.updateMany({ data: { startDate: null, endDate: null } });
   await prisma.setting.deleteMany({
-    where: { key: { in: ["cycle.academicYear", "cycle.term", "mailed.applications", "window.topics", "window.applications"] } },
+    where: { key: { in: ["cycle.academicYear", "cycle.term", "mailed.applications", "mailed.selectResults", "window.topics", "window.applications"] } },
   });
   await prisma.session.deleteMany();
   console.log("Live research-project data cleared. User accounts kept.");

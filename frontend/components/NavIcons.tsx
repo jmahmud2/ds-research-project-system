@@ -125,6 +125,14 @@ export function navIcon(href: string) {
       </Icon>
     );
   }
+  if (href.includes("/invites")) {
+    return (
+      <Icon>
+        <path d="M4 6h16v12H4z" />
+        <path d="m4 6 8 7 8-7" />
+      </Icon>
+    );
+  }
   if (href.includes("/group")) {
     return (
       <Icon>

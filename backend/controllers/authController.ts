@@ -54,7 +54,7 @@ async function banner(role?: Role, userId?: number) {
       };
     }
     return {
-      message: "Applications are open. Form a group, then apply to one faculty topic.",
+      message: "Applications are open. Form a group, wait until every member accepts, then apply to one faculty topic.",
       ready: true,
     };
   }

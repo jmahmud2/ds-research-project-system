@@ -40,8 +40,8 @@ export default function AcceptedGroupsPage() {
       </p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
         <li>
-          <span className="font-medium">Send Email to Students and Professors:</span> Notify all students and professors
-          about their placements.
+          <span className="font-medium">Send Email to Students and Professors:</span> Extra send of placement mail.
+          Students are also emailed automatically the day after the professor accept/reject end date.
         </li>
         <li>
           <span className="font-medium">Download:</span> A CSV or Excel file can be obtained by clicking the Download

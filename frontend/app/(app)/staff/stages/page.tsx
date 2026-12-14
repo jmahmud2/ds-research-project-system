@@ -84,8 +84,8 @@ export default function StagesPage() {
       <h1 className="text-2xl font-semibold">Stage Management</h1>
       <p className="mb-6 mt-1 text-sm text-slate-600">
         First set the academic year. Then allocate a group quota to every active professor on Supervision Quota. Only
-        after that can you set stage start and end dates. A stage is open on those calendar days. Terms always run Sem B,
-        then Summer. Archive this term when you are finished: accepted groups are stored, every student is removed from
+        after that can you set stage start and end dates. A stage is open on those calendar days. Students are emailed
+        accept/reject results after the last day of the professor decision stage. Terms always run Sem B, then Summer. Archive this term when you are finished: accepted groups are stored, every student is removed from
         User Management, groups are cleared, topics are kept, and every professor’s allocated quota is reset to 0. After
         Sem B, Summer opens (allocate quotas again, then upload the next students). After Summer, the year is complete.
       </p>

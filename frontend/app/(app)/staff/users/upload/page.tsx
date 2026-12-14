@@ -7,10 +7,10 @@ import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 
 const SAMPLE_CSV = `eid,studentid,givennames,surname,email,role,password,programme,course
-wklam2,50000021,Wai Keung,LAM,wklam2@example.edu,student,,MSDS,DSC6002
-pstse8,50000022,Pui Shan,TSE,pstse8@example.edu,student,,MSDS,DSC6002
-ckleung4,50000023,Chun Kit,LEUNG,ckleung4@example.edu,student,,MSDS,DSC6002
-kyma6,50000024,Ka Yan,MA,kyma6@example.edu,student,,MSDS,DSC6002
+wklam2,50000021,Wai Keung,LAM,wklam2-c@my.cityu.edu.hk,student,,MSDS,DSC6002
+pstse8,50000022,Pui Shan,TSE,pstse8-c@my.cityu.edu.hk,student,,MSDS,DSC6002
+ckleung4,50000023,Chun Kit,LEUNG,ckleung4-c@my.cityu.edu.hk,student,,MSDS,DSC6002
+kyma6,50000024,Ka Yan,MA,kyma6-c@my.cityu.edu.hk,student,,MSDS,DSC6002
 `;
 
 export default function UploadUsersPage() {

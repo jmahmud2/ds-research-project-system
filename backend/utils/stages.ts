@@ -24,6 +24,12 @@ export function isStageOpenOn(stage: { startDate: Date | null; endDate: Date | n
   return localYmd(stage.startDate) <= today && today <= localYmd(stage.endDate);
 }
 
+/** True from the local calendar day after the end date. Professors can still decide on the end date itself. */
+export function isStageEnded(stage: { endDate: Date | null }, now = new Date()) {
+  if (!stage.endDate) return false;
+  return localYmd(now) > localYmd(stage.endDate);
+}
+
 export function parseDateInput(value: string, boundary: "start" | "end") {
   const [year, month, day] = String(value ?? "").split("-").map(Number);
   if (!year || !month || !day) {

@@ -33,7 +33,8 @@ export default function ApplyPage() {
   }, []);
 
   const isLeader = Boolean(me && group && me.user.id === group.leader.id);
-  const visible = open && isLeader ? topics : [];
+  const ready = Boolean(group?.ready);
+  const visible = open && isLeader && ready ? topics : [];
 
   async function applyTo(topic: Topic) {
     setBusy(true);
@@ -57,11 +58,15 @@ export default function ApplyPage() {
         Only the group leader can apply, and only to one topic at a time. If the application is rejected, the leader
         may apply to another topic.
         {group ? ` Applying as ${group.name}.` : ""}
+        {group && !group.ready ? " Every member must accept the invitation first." : ""}
       </p>
       {message ? <p className="mb-3 text-sm text-emerald-700">{message}</p> : null}
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
       {!open ? <p className="mb-3 text-sm text-slate-600">Applications are closed.</p> : null}
       {open && !group ? <p className="mb-3 text-sm text-slate-600">Form a group before you apply.</p> : null}
+      {open && group && isLeader && !ready ? (
+        <p className="mb-3 text-sm text-slate-600">Wait until every member accepts the invitation, then apply.</p>
+      ) : null}
       {open && group && !isLeader ? (
         <p className="mb-3 text-sm text-slate-600">Ask {group.leader.name} to submit the application.</p>
       ) : null}

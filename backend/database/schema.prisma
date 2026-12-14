@@ -40,6 +40,13 @@ enum TeacherStatus {
   inactive
 }
 
+/// Leader is accepted on create. Other members stay pending until they reply on Invitations.
+enum GroupInviteStatus {
+  pending
+  accepted
+  declined
+}
+
 /// EID is the login. Students also have SID (their default password). Programme and course are catalog strings, not FKs.
 model User {
   id                 Int       @id @default(autoincrement())
@@ -151,11 +158,13 @@ model ProjectGroup {
 }
 
 model GroupMember {
-  id      Int          @id @default(autoincrement())
-  groupId Int
-  userId  Int
-  group   ProjectGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           Int               @id @default(autoincrement())
+  groupId      Int
+  userId       Int
+  inviteStatus GroupInviteStatus @default(accepted)
+  respondedAt  DateTime?
+  group        ProjectGroup      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([groupId, userId])
   @@unique([userId])

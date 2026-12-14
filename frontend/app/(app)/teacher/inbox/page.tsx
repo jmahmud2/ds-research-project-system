@@ -28,7 +28,7 @@ export default function InboxPage() {
         <h1 className="text-2xl font-semibold">Select Groups</h1>
         <p className="mt-1 text-sm text-slate-600">
           Groups waiting for a decision on your topics. Accepting a group uses one place in that topic’s quota and
-          withdraws their other waiting applications.
+          withdraws their other waiting applications. Students are emailed the outcome after this stage’s end date.
         </p>
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
@@ -36,8 +36,9 @@ export default function InboxPage() {
         rows={rows}
         membersHref={(row) => `/teacher/applications/${row.id}/members`}
         actions={(row) => (
-          <div className="flex gap-2">
+          <>
             <Button
+              className="shrink-0"
               onClick={async () => {
                 setError("");
                 try {
@@ -52,6 +53,7 @@ export default function InboxPage() {
             </Button>
             <Button
               variant="danger"
+              className="shrink-0"
               onClick={async () => {
                 setError("");
                 try {
@@ -64,7 +66,7 @@ export default function InboxPage() {
             >
               Reject
             </Button>
-          </div>
+          </>
         )}
       />
     </div>

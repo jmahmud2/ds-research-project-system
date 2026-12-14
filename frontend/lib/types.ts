@@ -19,6 +19,7 @@ export type GroupPerson = {
   studentId?: string | null;
   email?: string | null;
   name: string;
+  inviteStatus?: "pending" | "accepted" | "declined";
   course?: string | null;
   programme?: string | null;
 };
@@ -29,6 +30,7 @@ export type ProjectGroup = {
   course: string;
   programme: string;
   createdAt: string;
+  ready?: boolean;
   leader: { id: number; eid: string; name: string };
   members: GroupPerson[];
 };

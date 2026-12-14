@@ -1,10 +1,12 @@
 /**
  * API process entry. Loads `.env`, then starts the Express app on PORT (default 3021).
- * On listen, seeds email templates and user-manual PDFs.
+ * On listen, seeds email templates and user-manual PDFs, and polls once a minute
+ * so students are emailed application results after the accept/reject deadline.
  */
 import "dotenv/config";
 import { createApp } from "./app.js";
 import { registerManualsFromDisk } from "./services/manualService.js";
+import { maybeMailSelectResults } from "./services/resultNotify.js";
 import { seedEmailTemplates } from "./services/seedTemplates.js";
 import { errorMessage, logger } from "./utils/logger.js";
 import { verifySmtp } from "./utils/mail.js";
@@ -34,4 +36,8 @@ app.listen(port, listenHost, () => {
     logger.error("manuals", "Could not register user-manual PDFs from disk.", {}, error);
   });
   void verifySmtp();
+  void maybeMailSelectResults();
+  setInterval(() => {
+    void maybeMailSelectResults();
+  }, 60_000);
 });

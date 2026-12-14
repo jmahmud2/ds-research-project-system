@@ -25,6 +25,19 @@ const KNOWN: Record<string, string[]> = {
   "Project Result": ["student_name", "topic_title", "group_name", "supervisor_name", "system_link"],
   "Project Result Supervisor": ["supervisor_name", "project_list", "system_link"],
   "Unassigned Students Reminder": ["student_name", "system_link"],
+  "Group Invitation": [
+    "student_name",
+    "proposer_name",
+    "group_name",
+    "system_link",
+  ],
+  "Group Invite Accepted": [
+    "name",
+    "student_name",
+    "proposer_name",
+    "group_name",
+    "system_link",
+  ],
 };
 
 export function templateParameters(name: string, subject: string, body: string) {

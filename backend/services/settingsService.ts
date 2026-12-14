@@ -14,6 +14,7 @@ import { quotaService } from "./quotaService.js";
 const YEAR_KEY = "cycle.academicYear";
 const TERM_KEY = "cycle.term";
 const MAILED_APPLY_KEY = "mailed.applications";
+const MAILED_RESULTS_KEY = "mailed.selectResults";
 
 function publicStage(row: {
   id: number;
@@ -47,8 +48,8 @@ async function ensureStages() {
 }
 
 async function clearStageDates() {
-  await prisma.stage.updateMany({ data: { startDate: null, endDate: null } });
-  await prisma.setting.deleteMany({ where: { key: MAILED_APPLY_KEY } });
+    await prisma.stage.updateMany({ data: { startDate: null, endDate: null } });
+    await prisma.setting.deleteMany({ where: { key: { in: [MAILED_APPLY_KEY, MAILED_RESULTS_KEY] } } });
 }
 
 export type WindowSnapshot = {
@@ -80,7 +81,7 @@ async function archivedTermsFor(year: string) {
 
 export const settingsService = {
   async resetLiveTerm() {
-    await prisma.setting.deleteMany({ where: { key: { in: [YEAR_KEY, TERM_KEY, MAILED_APPLY_KEY] } } });
+    await prisma.setting.deleteMany({ where: { key: { in: [YEAR_KEY, TERM_KEY, MAILED_APPLY_KEY, MAILED_RESULTS_KEY] } } });
     await clearStageDates();
   },
 

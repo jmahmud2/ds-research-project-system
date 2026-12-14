@@ -91,7 +91,7 @@ async function main() {
     await upsertUser({
       eid,
       studentId,
-      email: `${eid}@example.edu`,
+      email: `${eid}-c@my.cityu.edu.hk`,
       firstName,
       lastName,
       role: "student",

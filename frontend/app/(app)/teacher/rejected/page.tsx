@@ -25,20 +25,25 @@ export default function TeacherRejectedPage() {
     <div className="space-y-4">
       <PageCrumb items={["Rejected Groups"]} />
       <h1 className="text-2xl font-semibold">Rejected Groups</h1>
-      <p className="text-sm text-slate-600">Applications you did not accept. Those groups may apply to another topic.</p>
+      <p className="text-sm text-slate-600">
+        Applications you did not accept. Reaccept if you rejected a group by mistake. Those groups may also apply to
+        another topic.
+      </p>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <ApplicationTable
         rows={rows}
         membersHref={(row) => `/teacher/rejected/${row.id}/members`}
         actions={(row) => (
           <Button
+            className="shrink-0"
             onClick={async () => {
+              if (!confirm("Accept this group? It uses one place in that topic’s quota.")) return;
               setError("");
               try {
                 await api(`/api/applications/${row.id}/reaccept`, { method: "POST" });
                 await load();
               } catch (err) {
-                setError(err instanceof ApiError ? err.message : "Could not restore the application");
+                setError(err instanceof ApiError ? err.message : "Could not reaccept");
               }
             }}
           >

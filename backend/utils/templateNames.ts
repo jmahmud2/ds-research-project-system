@@ -13,6 +13,8 @@ export const TemplateName = {
   projectResult: "Project Result",
   projectResultSupervisor: "Project Result Supervisor",
   unassignedReminder: "Unassigned Students Reminder",
+  groupInvite: "Group Invitation",
+  groupInviteAccepted: "Group Invite Accepted",
 } as const;
 
 const LEGACY: Record<string, string> = {

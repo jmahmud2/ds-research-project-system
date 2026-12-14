@@ -7,7 +7,10 @@ export type SessionPerson = {
   role: Role;
   firstName: string;
   lastName: string;
+  studentId?: string | null;
+  email?: string | null;
   course?: string | null;
+  programme?: string | null;
   mustChangePassword?: boolean;
 };
 

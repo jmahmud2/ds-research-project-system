@@ -26,13 +26,14 @@ const STAFF = [
 
 const TEACHER = [
   ["Topic Management", "Add or edit your research project topics.", "Go to Topic Management", "/teacher/topics"],
-  ["Select Groups", "Accept or reject group applications.", "Go to Select Groups", "/teacher/inbox"],
-  ["Rejected Groups", "Review applications you rejected.", "Go to Rejected Groups", "/teacher/rejected"],
-  ["Accepted Groups", "See groups you have confirmed.", "Go to Accepted Groups", "/teacher/accepted"],
+  ["Select Groups", "Accept or reject group applications. Students are emailed after this stage’s end date.", "Go to Select Groups", "/teacher/inbox"],
+  ["Rejected Groups", "Review applications you rejected. Reaccept if you rejected a group by mistake.", "Go to Rejected Groups", "/teacher/rejected"],
+  ["Accepted Groups", "See groups you have confirmed. Reject if you accepted a group by mistake.", "Go to Accepted Groups", "/teacher/accepted"],
 ];
 
 const STUDENT = [
-  ["My Group", "The leader creates the group by listing member EIDs. DSC6002 is exactly 5. DSC6022 is 4 or 5.", "Go to My Group", "/student/group"],
+  ["My Group", "The leader enters every member’s EID, SID, surname, given names, and email. Members then accept the invitation. DSC6002 is exactly 5. DSC6022 is 4 or 5.", "Go to My Group", "/student/group"],
+  ["Invitations", "Accept or decline invitations to join a group.", "Go to Invitations", "/student/invites"],
   ["Topics", "Faculty topics you can apply to while applications are open.", "Go to Topics", "/student/topics"],
   ["Apply", "The leader submits one waiting application.", "Go to Apply", "/student/apply"],
   ["My Applications", "See the group’s applications. The leader can withdraw a waiting one.", "Go to My Applications", "/student/applications"],

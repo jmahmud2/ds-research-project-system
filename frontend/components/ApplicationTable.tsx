@@ -42,7 +42,7 @@ export function ApplicationTable({
     <>
       <SearchField value={search} onChange={setSearch} />
       <ScrollTable>
-        <table className={`${tableClass} min-w-[72rem] table-fixed`}>
+        <table className={`${tableClass} min-w-[80rem] table-fixed`}>
           <thead className={tableHeadClass}>
             <tr>
               {selectable ? (
@@ -65,7 +65,7 @@ export function ApplicationTable({
               <th className="w-44 px-3 py-2.5 text-left">Supervisor</th>
               <th className="w-24 px-3 py-2.5 text-left">Status</th>
               <th className="w-28 px-3 py-2.5 text-left">Submitted</th>
-              {showActions ? <th className="w-36 px-3 py-2.5 text-right">Actions</th> : null}
+              {showActions ? <th className="w-52 px-3 py-2.5 text-right">Actions</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -105,8 +105,8 @@ export function ApplicationTable({
                   <td className="overflow-hidden px-3 py-2.5">{statusLabel(row.status)}</td>
                   <td className="overflow-hidden px-3 py-2.5 text-sm">{row.createdAt.slice(0, 10)}</td>
                   {showActions ? (
-                    <td className="overflow-hidden px-3 py-2.5">
-                      <div className="flex justify-end gap-2">{actions?.(row)}</div>
+                    <td className="whitespace-nowrap px-3 py-2.5">
+                      <div className="flex flex-nowrap justify-end gap-2">{actions?.(row)}</div>
                     </td>
                   ) : null}
                 </tr>

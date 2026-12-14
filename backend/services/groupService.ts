@@ -1,12 +1,53 @@
 /**
- * Leader-led project groups. The leader lists member EIDs, including their own.
- * DSC6002 is exactly 5 students. DSC6022 is 4 or 5. Everyone must be a student on the same course,
- * not already in another live group, and not already accepted on a topic.
+ * Leader-led project groups. The leader types every member’s EID, SID, surname, given names, and email
+ * (including their own). Those fields must match User Management. DSC6002 is exactly 5 students.
+ * DSC6022 is 4 or 5. Everyone must be a student on the same course, not already in another live group,
+ * and not already accepted on a topic. Other members receive an invitation; the leader may apply
+ * only after every member has accepted.
  */
 import { prisma } from "../database/index.js";
 import { AppError } from "../utils/errors.js";
 import { groupBounds } from "../utils/groups.js";
-import { personDisplayName } from "../utils/names.js";
+import { normalizeLastName, personDisplayName } from "../utils/names.js";
+import { TemplateName } from "../utils/templateNames.js";
+import { notifyUser } from "./notify.js";
+
+export type GroupMemberInput = {
+  eid: string;
+  studentId: string;
+  givenNames: string;
+  surname: string;
+  email: string;
+};
+
+function sameText(left: string | null | undefined, right: string | null | undefined) {
+  return (left ?? "").trim().toLowerCase() === (right ?? "").trim().toLowerCase();
+}
+
+function assertPersonMatches(
+  person: GroupMemberInput,
+  user: { eid: string; firstName: string; lastName: string; email: string; studentId: string | null },
+  label: string,
+) {
+  if (!sameText(person.eid, user.eid)) {
+    throw new AppError(400, `${label} EID does not match the student record.`, "PERSON_MISMATCH");
+  }
+  if (!sameText(person.givenNames, user.firstName)) {
+    throw new AppError(400, `${label} given names must match the student record.`, "PERSON_MISMATCH");
+  }
+  if (normalizeLastName(person.surname) !== normalizeLastName(user.lastName)) {
+    throw new AppError(400, `${label} surname must match the student record.`, "PERSON_MISMATCH");
+  }
+  if (user.studentId && !sameText(person.studentId, user.studentId)) {
+    throw new AppError(400, `${label} SID does not match the student record.`, "PERSON_MISMATCH");
+  }
+  if (person.studentId.trim() && !user.studentId) {
+    throw new AppError(400, `${label} SID does not match the student record.`, "PERSON_MISMATCH");
+  }
+  if (!sameText(person.email, user.email)) {
+    throw new AppError(400, `${label} email does not match the student record.`, "PERSON_MISMATCH");
+  }
+}
 
 const include = {
   leader: true,
@@ -21,6 +62,7 @@ export function shapeGroup(group: {
   createdAt: Date;
   leader: { id: number; eid: string; firstName: string; lastName: string };
   members: {
+    inviteStatus?: "pending" | "accepted" | "declined";
     user: {
       id: number;
       eid: string;
@@ -33,26 +75,29 @@ export function shapeGroup(group: {
     };
   }[];
 }) {
+  const members = group.members.map((member) => ({
+    id: member.user.id,
+    eid: member.user.eid,
+    studentId: member.user.studentId,
+    email: member.user.email,
+    name: personDisplayName(member.user.firstName, member.user.lastName),
+    inviteStatus: member.inviteStatus ?? "accepted",
+    course: member.user.course,
+    programme: member.user.programme,
+  }));
   return {
     id: group.id,
     name: group.name,
     course: group.course,
     programme: group.programme,
     createdAt: group.createdAt.toISOString(),
+    ready: members.length > 0 && members.every((member) => member.inviteStatus === "accepted"),
     leader: {
       id: group.leader.id,
       eid: group.leader.eid,
       name: personDisplayName(group.leader.firstName, group.leader.lastName),
     },
-    members: group.members.map((member) => ({
-      id: member.user.id,
-      eid: member.user.eid,
-      studentId: member.user.studentId,
-      email: member.user.email,
-      name: personDisplayName(member.user.firstName, member.user.lastName),
-      course: member.user.course,
-      programme: member.user.programme,
-    })),
+    members,
   };
 }
 
@@ -72,21 +117,69 @@ export const groupService = {
       where: { userId },
       include: { group: { include } },
     });
-    if (!membership) return null;
+    if (!membership || membership.inviteStatus !== "accepted") return null;
     return shapeGroup(membership.group);
+  },
+
+  async pendingInvites(userId: number) {
+    const rows = await prisma.groupMember.findMany({
+      where: { userId, inviteStatus: "pending" },
+      include: { group: { include: { leader: true } } },
+      orderBy: { id: "asc" },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      groupName: row.group.name,
+      course: row.group.course,
+      invitedBy: personDisplayName(row.group.leader.firstName, row.group.leader.lastName),
+      invitedByEid: row.group.leader.eid,
+    }));
+  },
+
+  async respondToInvite(userId: number, membershipId: number, accept: boolean) {
+    const row = await prisma.groupMember.findFirst({
+      where: { id: membershipId, userId },
+      include: { user: true, group: { include: { leader: true, members: { include: { user: true } } } } },
+    });
+    if (!row) throw new AppError(404, "Invitation not found.", "NOT_FOUND");
+    if (row.inviteStatus !== "pending") {
+      throw new AppError(400, "This invitation has already been answered.", "INVITE_CLOSED");
+    }
+    if (accept) {
+      await prisma.groupMember.update({
+        where: { id: row.id },
+        data: { inviteStatus: "accepted", respondedAt: new Date() },
+      });
+      const extras = {
+        group_name: row.group.name,
+        proposer_name: personDisplayName(row.group.leader.firstName, row.group.leader.lastName),
+        student_name: personDisplayName(row.user.firstName, row.user.lastName),
+        student_firstname: row.user.firstName,
+        student_lastname: row.user.lastName,
+      };
+      await notifyUser(TemplateName.groupInviteAccepted, row.group.leader, extras);
+      await notifyUser(TemplateName.groupInviteAccepted, row.user, extras);
+      const group = await prisma.projectGroup.findUnique({ where: { id: row.groupId }, include });
+      return { accepted: true, group: group ? shapeGroup(group) : null };
+    }
+    await prisma.projectGroup.delete({ where: { id: row.groupId } });
+    return { accepted: false, group: null };
   },
 
   /** Groups that are not yet placed, for a staff leftover placement. */
   async unplaced() {
     const rows = await prisma.projectGroup.findMany({
-      where: { applications: { none: { status: "accepted" } } },
+      where: {
+        applications: { none: { status: "accepted" } },
+        members: { none: { inviteStatus: { not: "accepted" } } },
+      },
       include,
       orderBy: { name: "asc" },
     });
     return rows.map(shapeGroup);
   },
 
-  async create(leaderId: number, input: { name: string; memberEids: string[] }) {
+  async create(leaderId: number, input: { name: string; members: GroupMemberInput[] }) {
     const leader = await prisma.user.findUnique({ where: { id: leaderId } });
     if (!leader || leader.role !== "student") {
       throw new AppError(400, "Only a student can form a group.", "NOT_STUDENT");
@@ -97,14 +190,27 @@ export const groupService = {
     const bounds = groupBounds(leader.course);
     const name = input.name.trim();
     if (!name) throw new AppError(400, "Enter a group name.", "NAME_REQUIRED");
-    const eids = input.memberEids.map((eid) => eid.trim()).filter(Boolean);
-    if (eids.length !== new Set(eids.map((eid) => eid.toLowerCase())).size) {
+    const people = input.members.map((row) => ({
+      eid: row.eid.trim(),
+      studentId: row.studentId.trim(),
+      givenNames: row.givenNames.trim(),
+      surname: row.surname.trim(),
+      email: row.email.trim(),
+    }));
+    if (people.some((row) => !row.eid || !row.studentId || !row.givenNames || !row.surname || !row.email)) {
+      throw new AppError(
+        400,
+        "Enter EID, SID, surname, given names, and email for every member, including yourself.",
+        "MEMBER_DETAILS_REQUIRED",
+      );
+    }
+    if (people.length !== new Set(people.map((row) => row.eid.toLowerCase())).size) {
       throw new AppError(400, "Each member EID can be listed only once.", "DUPLICATE_MEMBER");
     }
-    if (!eids.some((eid) => eid.toLowerCase() === leader.eid.toLowerCase())) {
-      throw new AppError(400, "Include your own EID in the member list. You are the group leader.", "LEADER_MISSING");
+    if (!people.some((row) => row.eid.toLowerCase() === leader.eid.toLowerCase())) {
+      throw new AppError(400, "Include your own details in the member list. You are the group leader.", "LEADER_MISSING");
     }
-    if (eids.length < bounds.min || eids.length > bounds.max) {
+    if (people.length < bounds.min || people.length > bounds.max) {
       const size =
         bounds.min === bounds.max ? `exactly ${bounds.min}` : `${bounds.min} or ${bounds.max}`;
       throw new AppError(400, `${leader.course} groups must have ${size} students.`, "BAD_GROUP_SIZE");
@@ -113,11 +219,13 @@ export const groupService = {
     if (already) throw new AppError(400, "You are already in a group.", "ALREADY_IN_GROUP");
 
     const users = [];
-    for (const eid of eids) {
-      const user = await prisma.user.findFirst({ where: { eid } });
+    for (const [index, person] of people.entries()) {
+      const label = person.eid.toLowerCase() === leader.eid.toLowerCase() ? "Your" : `Member ${index + 1}`;
+      const user = await prisma.user.findFirst({ where: { eid: person.eid } });
       if (!user || user.role !== "student") {
-        throw new AppError(400, `${eid} is not a student account.`, "NOT_A_STUDENT");
+        throw new AppError(400, `${person.eid} is not a student account.`, "NOT_A_STUDENT");
       }
+      assertPersonMatches(person, user, label);
       if ((user.course ?? "").toUpperCase() !== leader.course.toUpperCase()) {
         throw new AppError(400, `${user.eid} is not on ${leader.course}. Every member must take the same course.`, "COURSE_MISMATCH");
       }
@@ -140,10 +248,28 @@ export const groupService = {
         leaderId,
         course: leader.course,
         programme: leader.programme,
-        members: { create: users.map((user) => ({ userId: user.id })) },
+        members: {
+          create: users.map((user) => ({
+            userId: user.id,
+            inviteStatus: user.id === leaderId ? "accepted" : "pending",
+            respondedAt: user.id === leaderId ? new Date() : null,
+          })),
+        },
       },
       include,
     });
+    const leaderName = personDisplayName(leader.firstName, leader.lastName);
+    for (const user of users) {
+      if (user.id === leaderId) continue;
+      await notifyUser(TemplateName.groupInvite, user, {
+        group_name: name,
+        proposer_name: leaderName,
+        proposer_firstname: leader.firstName,
+        proposer_lastname: leader.lastName,
+        student_firstname: user.firstName,
+        student_lastname: user.lastName,
+      });
+    }
     return shapeGroup(group);
   },
 

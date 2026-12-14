@@ -52,6 +52,9 @@ apiRouter.delete("/topics/:id", requireAuth, requireRole("staff", "teacher"), as
 
 apiRouter.get("/groups/mine", requireAuth, requireRole("student"), asyncHandler(groupController.mine));
 apiRouter.get("/groups/unplaced", requireAuth, requireRole("staff"), asyncHandler(groupController.unplaced));
+apiRouter.get("/groups/invites", requireAuth, requireRole("student"), asyncHandler(groupController.invites));
+apiRouter.post("/groups/invites/:id/accept", requireAuth, requireRole("student"), asyncHandler(groupController.acceptInvite));
+apiRouter.post("/groups/invites/:id/decline", requireAuth, requireRole("student"), asyncHandler(groupController.declineInvite));
 apiRouter.post("/groups", requireAuth, requireRole("student"), asyncHandler(groupController.create));
 apiRouter.delete("/groups/:id", requireAuth, requireRole("student"), asyncHandler(groupController.remove));
 

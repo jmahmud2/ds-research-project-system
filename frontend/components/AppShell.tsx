@@ -39,6 +39,7 @@ const NAV = {
   student: [
     ["Dashboard", "/dashboard"],
     ["My Group", "/student/group"],
+    ["Invitations", "/student/invites"],
     ["Topics", "/student/topics"],
     ["Apply", "/student/apply"],
     ["My Applications", "/student/applications"],

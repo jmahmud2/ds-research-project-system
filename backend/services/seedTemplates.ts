@@ -7,6 +7,43 @@ import { TemplateName } from "../utils/templateNames.js";
 
 const TEMPLATES = [
   {
+    name: TemplateName.groupInvite,
+    subject: "Invitation to join a research project group",
+    body: `Dear {student_name},
+
+{proposer_name} has invited you to join the group {group_name} for the research project course.
+
+Please log in to the DS Research Project System and accept or decline this invitation under Invitations. The leader can apply to a topic only after every member has accepted.
+
+Log in here: {system_link}
+
+The user manual for your role is attached.
+
+Regards,
+Department of Data Science
+City University of Hong Kong
+`,
+  },
+  {
+    name: TemplateName.groupInviteAccepted,
+    subject: "Group invitation accepted for {group_name}",
+    body: `Dear {name},
+
+{student_name} has accepted the invitation to join {group_name}, proposed by {proposer_name}.
+
+Please log in to the DS Research Project System. The leader can apply to a faculty topic only after every member has accepted.
+
+Log in here: {system_link}
+
+The user manual for your role is attached.
+
+Regards,
+Department of Data Science
+City University of Hong Kong
+`,
+  },
+
+  {
     name: TemplateName.sendPassword,
     subject: "Your login details for the DS Research Project System",
     body: `Dear {name},
@@ -76,10 +113,11 @@ City University of Hong Kong
     subject: "Your research project group has been accepted",
     body: `Dear {name},
 
-Professor {supervisor_name} has accepted your group for:
+The professor accept/reject window has closed. Your group has been accepted for:
 
 Topic: {topic_title}
 Group: {group_name}
+Supervisor: {supervisor_name}
 
 Course registration is handled outside this system.
 
@@ -97,12 +135,11 @@ City University of Hong Kong
     subject: "Your research project application was not accepted",
     body: `Dear {name},
 
-Professor {supervisor_name} has not accepted your group’s application:
+The professor accept/reject window has closed. Your group was not accepted for:
 
 Topic: {topic_title}
 Group: {group_name}
-
-Your leader may apply to another topic while applications are open.
+Supervisor: {supervisor_name}
 
 Log in here: {system_link}
 

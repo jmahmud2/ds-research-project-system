@@ -2,6 +2,7 @@
  * Group applications to faculty topics.
  * Only the leader applies. One waiting application per group.
  * Accept withdraws other waiting applications for those members and counts against the topic quota.
+ * Students are emailed results after the accept/reject stage end date, not when a professor clicks Accept or Reject.
  * A staff placement is accepted immediately and does not email the professor.
  */
 import type { Prisma } from "@prisma/client";
@@ -107,14 +108,16 @@ export const applicationService = {
     if (actor.role === "teacher" && row.topic.ownerId === actor.id) return shapeApplication(row);
     if (actor.role === "student") {
       const membership = await prisma.groupMember.findUnique({ where: { userId: actor.id } });
-      if (membership && membership.groupId === row.groupId) return shapeApplication(row);
+      if (membership && membership.groupId === row.groupId && membership.inviteStatus === "accepted") {
+        return shapeApplication(row);
+      }
     }
     throw new AppError(403, "You cannot view this application.", "FORBIDDEN");
   },
 
   async forGroup(userId: number) {
     const membership = await prisma.groupMember.findUnique({ where: { userId } });
-    if (!membership) return [];
+    if (!membership || membership.inviteStatus !== "accepted") return [];
     const rows = await prisma.application.findMany({
       where: { groupId: membership.groupId },
       include,
@@ -188,6 +191,13 @@ export const applicationService = {
       include: { members: true },
     });
     if (!group) throw new AppError(400, "Form a group first. Only the group leader can apply.", "NO_GROUP");
+    if (group.members.some((member) => member.inviteStatus !== "accepted")) {
+      throw new AppError(
+        400,
+        "Every group member must accept the invitation before you can apply.",
+        "INVITES_PENDING",
+      );
+    }
     const waiting = await prisma.application.findFirst({ where: { groupId: group.id, status: "pending" } });
     if (waiting) {
       throw new AppError(400, "Your group already has a waiting application. Withdraw it before you apply again.", "PENDING_EXISTS");
@@ -242,7 +252,6 @@ export const applicationService = {
     if (!existing) throw new AppError(404, "Application not found.", "NOT_FOUND");
     await quotaService.assertCanAcceptGroup(teacherId);
     const result = await decideAccept(existing, false);
-    await notifyMembers(TemplateName.applicationAccepted, result.accepted);
     await notifyWithdrawnOwners(result.withdrawn, result.accepted.topic.title);
     return shapeApplication(result.accepted);
   },
@@ -252,7 +261,7 @@ export const applicationService = {
       throw new AppError(400, "The accept/reject stage is not open today. Ask staff to set those dates.", "SELECT_CLOSED");
     }
     const existing = await prisma.application.findFirst({
-      where: { id: applicationId, status: "pending", topic: { ownerId: teacherId } },
+      where: { id: applicationId, status: { in: ["pending", "accepted"] }, topic: { ownerId: teacherId } },
       include,
     });
     if (!existing) throw new AppError(404, "Application not found.", "NOT_FOUND");
@@ -261,10 +270,10 @@ export const applicationService = {
       data: { status: "rejected", decidedAt: new Date() },
       include,
     });
-    await notifyMembers(TemplateName.applicationRejected, updated);
     return shapeApplication(updated);
   },
 
+  /** Undo a reject: the group is accepted again if a place remains. */
   async reaccept(teacherId: number, applicationId: number) {
     if (!(await settingsService.selectOpen())) {
       throw new AppError(400, "The accept/reject stage is not open today. Ask staff to set those dates.", "SELECT_CLOSED");
@@ -274,12 +283,10 @@ export const applicationService = {
       include,
     });
     if (!existing) throw new AppError(404, "Application not found.", "NOT_FOUND");
-    const updated = await prisma.application.update({
-      where: { id: applicationId },
-      data: { status: "pending", decidedAt: null },
-      include,
-    });
-    return shapeApplication(updated);
+    await quotaService.assertCanAcceptGroup(teacherId);
+    const result = await decideAccept(existing, existing.placedByStaff);
+    await notifyWithdrawnOwners(result.withdrawn, result.accepted.topic.title);
+    return shapeApplication(result.accepted);
   },
 
   /**
@@ -340,6 +347,46 @@ export const applicationService = {
       where: placedIds.length ? { role: "student", id: { notIn: placedIds } } : { role: "student" },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
+  },
+
+  /**
+   * After the accept/reject end date: leftover waiting applications become rejected,
+   * then every student is emailed the outcome (once per term, from the poller).
+   */
+  async mailOutcomesAfterSelectDeadline() {
+    const now = new Date();
+    await prisma.application.updateMany({
+      where: { status: "pending" },
+      data: { status: "rejected", decidedAt: now },
+    });
+    const rejectedMail = await this.notifyRejectedStudents();
+    const placed = await this.notifyAcceptedResults();
+    return { ...placed, rejected: rejectedMail };
+  },
+
+  async notifyRejectedStudents() {
+    const acceptedIds = new Set(
+      (
+        await prisma.application.findMany({
+          where: { status: "accepted" },
+          include: { group: { include: { members: true } } },
+        })
+      ).flatMap((row) => row.group.members.map((member) => member.userId)),
+    );
+    const rows = await prisma.application.findMany({
+      where: { status: "rejected" },
+      include,
+      orderBy: { id: "asc" },
+    });
+    const emailed = new Set<number>();
+    for (const row of rows) {
+      for (const member of row.group.members) {
+        if (acceptedIds.has(member.user.id) || emailed.has(member.user.id)) continue;
+        emailed.add(member.user.id);
+        await notifyUser(TemplateName.applicationRejected, member.user, mailExtras(row));
+      }
+    }
+    return emailed.size;
   },
 
   /** Staff bulk result mail: every accepted student, then one list per professor. */
