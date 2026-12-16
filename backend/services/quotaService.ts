@@ -138,7 +138,7 @@ export const quotaService = {
     });
     throw new AppError(
       400,
-      `Allocate a group quota to every active professor before starting Stage Management dates. Missing: ${missing.join(", ")}`,
+      `Allocate a group quota to every active professor before starting round 1. Missing: ${missing.join(", ")}`,
       "QUOTA_INCOMPLETE",
     );
   },

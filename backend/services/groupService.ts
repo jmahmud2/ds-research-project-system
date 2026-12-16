@@ -49,9 +49,22 @@ function assertPersonMatches(
   }
 }
 
+const userPublic = {
+  select: {
+    id: true,
+    eid: true,
+    firstName: true,
+    lastName: true,
+    studentId: true,
+    email: true,
+    course: true,
+    programme: true,
+  },
+} as const;
+
 const include = {
-  leader: true,
-  members: { include: { user: true }, orderBy: { id: "asc" as const } },
+  leader: userPublic,
+  members: { include: { user: userPublic }, orderBy: { id: "asc" as const } },
 } as const;
 
 export function shapeGroup(group: {
@@ -124,7 +137,7 @@ export const groupService = {
   async pendingInvites(userId: number) {
     const rows = await prisma.groupMember.findMany({
       where: { userId, inviteStatus: "pending" },
-      include: { group: { include: { leader: true } } },
+      include: { group: { include: { leader: userPublic } } },
       orderBy: { id: "asc" },
     });
     return rows.map((row) => ({
@@ -139,7 +152,7 @@ export const groupService = {
   async respondToInvite(userId: number, membershipId: number, accept: boolean) {
     const row = await prisma.groupMember.findFirst({
       where: { id: membershipId, userId },
-      include: { user: true, group: { include: { leader: true, members: { include: { user: true } } } } },
+      include: { user: userPublic, group: { include: { leader: userPublic, members: { include: { user: userPublic } } } } },
     });
     if (!row) throw new AppError(404, "Invitation not found.", "NOT_FOUND");
     if (row.inviteStatus !== "pending") {

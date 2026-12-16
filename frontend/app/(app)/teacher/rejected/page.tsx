@@ -1,6 +1,6 @@
 "use client";
 
-/** Applications this professor rejected. The group leader may apply to another topic. */
+/** Applications this professor rejected. That topic stays hidden; the group waits for the next round. */
 import { useEffect, useState } from "react";
 import { ApplicationTable } from "@/components/ApplicationTable";
 import { PageCrumb } from "@/components/PageChrome";
@@ -41,7 +41,7 @@ export default function TeacherRejectedPage() {
               setError("");
               try {
                 await api(`/api/applications/${row.id}/reaccept`, { method: "POST" });
-                await load();
+                setRows((current) => current.filter((item) => item.id !== row.id));
               } catch (err) {
                 setError(err instanceof ApiError ? err.message : "Could not reaccept");
               }

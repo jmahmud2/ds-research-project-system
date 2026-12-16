@@ -12,9 +12,15 @@ async function main() {
   await prisma.topic.deleteMany();
   await prisma.archive.deleteMany();
   await prisma.teacherQuota.deleteMany();
-  await prisma.stage.updateMany({ data: { startDate: null, endDate: null } });
+  await prisma.stage.deleteMany();
   await prisma.setting.deleteMany({
-    where: { key: { in: ["cycle.academicYear", "cycle.term", "mailed.applications", "mailed.selectResults", "window.topics", "window.applications"] } },
+    where: {
+      OR: [
+        { key: { in: ["cycle.academicYear", "cycle.term", "cycle.startedRound"] } },
+        { key: { startsWith: "mailed.applications" } },
+        { key: { startsWith: "mailed.selectResults" } },
+      ],
+    },
   });
   await prisma.session.deleteMany();
   console.log("Live research-project data cleared. User accounts kept.");

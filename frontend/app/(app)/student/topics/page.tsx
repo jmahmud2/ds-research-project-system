@@ -1,9 +1,10 @@
 "use client";
 
-/** Visible faculty topics. Shown while applications are open. */
+/** Visible faculty topics while applications are open. Same catalogue layout as Capstone Choose topic. */
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";
+import { QuotaCallout } from "@/components/QuotaCallout";
 import { StudentTopicTable } from "@/components/StudentTopicTable";
 import { api } from "@/lib/api";
 import type { Topic } from "@/lib/types";
@@ -24,19 +25,24 @@ export default function StudentTopicsPage() {
   }, []);
 
   return (
-    <div>
+    <div className="w-full min-w-0">
       <PageCrumb items={["Topics"]} />
-      <h1 className="text-2xl font-semibold">Topics</h1>
+      <h1 className="text-2xl font-semibold">Choose topic</h1>
       <p className="mb-4 mt-1 text-sm text-slate-600">
         {open
-          ? "Faculty topics you can apply to. Your group leader submits one waiting application."
+          ? "Only visible topics with remaining vacancy are shown. Your group may apply to one topic in this round. Select a row to read the description."
           : "Applications are closed, so topics are hidden. You can still open My Applications."}
       </p>
+      <div className="mt-3">
+        <QuotaCallout>
+          A topic application rejected in a previous round will not be visible in the current round.
+        </QuotaCallout>
+      </div>
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
       <StudentTopicTable
         rows={open ? rows : []}
         actionLabel="Select"
-        onAction={() => router.push("/student/apply")}
+        onAction={(topic) => router.push(`/student/apply/${topic.id}`)}
       />
     </div>
   );

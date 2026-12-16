@@ -90,10 +90,10 @@ export default function SupervisionQuotaPage() {
       <h1 className="text-2xl font-semibold">Supervision Quota</h1>
       <p className="mb-4 mt-1 text-sm text-slate-600">
         {yearLabel ? `Current academic year: ${formatAcademicYear(yearLabel)}. ` : ""}
-        Allocate how many groups each professor may supervise this term. After you archive a term, allocated quota is
-        reset to 0 and you must allocate again before the next term’s stage dates. Set Status to Inactive if a professor
-        is not taking part; their topics are hidden from students. Stage dates cannot be set until every active professor
-        has a group quota of at least 1.
+        Allocate how many groups each professor may supervise this term. After you end the session for the semester,
+        allocated quota is reset to 0 and you must allocate again before the next term’s first round. Set Status to
+        Inactive if a professor is not taking part; their topics are hidden from students. Round 1 cannot start until
+        every active professor has a group quota of at least 1.
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button disabled={busy || dirty.length === 0} onClick={() => void save(dirty)}>

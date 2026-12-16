@@ -1,9 +1,9 @@
 "use client";
 
+/** Student topic catalogue: title, supervisor, remaining vacancy, Select. Group size is set on My Group, not here. */
 import { useMemo, useState } from "react";
-import { SearchField, ShowingLine, filterBySearch } from "@/components/ListChrome";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
-import { Button } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
 import type { Topic } from "@/lib/types";
 
 export function StudentTopicTable({
@@ -18,21 +18,29 @@ export function StudentTopicTable({
   disabled?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const filtered = useMemo(
-    () => filterBySearch(rows, search, (row) => `${row.title} ${row.description} ${row.owner.name}`),
-    [rows, search],
-  );
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((row) =>
+      [row.title, row.description, row.owner.name, row.remarks ?? ""].join(" ").toLowerCase().includes(q),
+    );
+  }, [rows, search]);
   return (
     <>
-      <SearchField value={search} onChange={setSearch} />
+      <div className="mb-3 mt-4 flex justify-end">
+        <label className="flex min-w-0 w-full items-center gap-2 text-sm sm:w-auto">
+          Search:
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} className="min-w-0 flex-1 sm:w-56" />
+        </label>
+      </div>
       <ScrollTable>
         <table className={tableClass}>
           <thead className="bg-[#ecfeff] text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-3 py-3 text-left">Topic Title</th>
-              <th className="whitespace-nowrap px-3 py-3 text-left">Professor</th>
-              <th className="whitespace-nowrap px-3 py-3 text-center">Remaining Vacancy</th>
-              <th className="px-3 py-3 text-right">Actions</th>
+            <tr className="align-middle">
+              <th className="px-3 py-3 text-left">Project Title</th>
+              <th className="px-3 py-3 text-center">Supervisor</th>
+              <th className="px-3 py-3 text-center">Remaining Vacancy</th>
+              <th className="px-3 py-3 text-center">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -44,21 +52,14 @@ export function StudentTopicTable({
               </tr>
             ) : (
               filtered.map((row) => (
-                <tr key={row.id} className="border-t text-slate-700">
-                  <td className="px-3 py-2.5">
-                    <div className="font-medium">{row.title}</div>
-                    <div className="mt-1 max-w-xl text-sm text-slate-600">{row.description}</div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5">
-                    {row.owner.name}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-center">{row.spotsLeft}</td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex justify-end">
-                      <Button className="px-3 py-1.5" disabled={disabled || row.spotsLeft < 1} onClick={() => onAction(row)}>
-                        {actionLabel}
-                      </Button>
-                    </div>
+                <tr key={row.id} className="border-t align-middle text-slate-700">
+                  <td className="whitespace-nowrap px-3 py-3 text-left font-medium">{row.title}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-center">{row.owner.name}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-center">{row.spotsLeft}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-center">
+                    <Button className="px-3 py-1.5" disabled={disabled} onClick={() => onAction(row)}>
+                      {actionLabel}
+                    </Button>
                   </td>
                 </tr>
               ))
@@ -66,7 +67,6 @@ export function StudentTopicTable({
           </tbody>
         </table>
       </ScrollTable>
-      <ShowingLine count={filtered.length} />
     </>
   );
 }

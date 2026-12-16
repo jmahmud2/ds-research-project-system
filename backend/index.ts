@@ -8,6 +8,7 @@ import { createApp } from "./app.js";
 import { registerManualsFromDisk } from "./services/manualService.js";
 import { maybeMailSelectResults } from "./services/resultNotify.js";
 import { seedEmailTemplates } from "./services/seedTemplates.js";
+import { settingsService } from "./services/settingsService.js";
 import { errorMessage, logger } from "./utils/logger.js";
 import { verifySmtp } from "./utils/mail.js";
 
@@ -36,8 +37,13 @@ app.listen(port, listenHost, () => {
     logger.error("manuals", "Could not register user-manual PDFs from disk.", {}, error);
   });
   void verifySmtp();
+  void settingsService.ensureReady().catch((error) => {
+    logger.error("settings", "Could not ensure stages", {}, error);
+  });
   void maybeMailSelectResults();
+  void settingsService.maybeMailApplicationsOpen();
   setInterval(() => {
     void maybeMailSelectResults();
+    void settingsService.maybeMailApplicationsOpen();
   }, 60_000);
 });

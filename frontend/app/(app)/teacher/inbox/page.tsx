@@ -43,7 +43,7 @@ export default function InboxPage() {
                 setError("");
                 try {
                   await api(`/api/applications/${row.id}/accept`, { method: "POST" });
-                  await load();
+                  setRows((current) => current.filter((item) => item.id !== row.id));
                 } catch (err) {
                   setError(err instanceof ApiError ? err.message : "Could not accept");
                 }
@@ -58,7 +58,7 @@ export default function InboxPage() {
                 setError("");
                 try {
                   await api(`/api/applications/${row.id}/reject`, { method: "POST" });
-                  await load();
+                  setRows((current) => current.filter((item) => item.id !== row.id));
                 } catch (err) {
                   setError(err instanceof ApiError ? err.message : "Could not reject");
                 }

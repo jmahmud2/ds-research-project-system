@@ -1,7 +1,7 @@
 "use client";
 
-/** Staff Stage Management: academic year, Sem B then Summer, dated stages, archive this term. */
-import { useEffect, useState } from "react";
+/** Staff Stage Management: academic year, Sem B then Summer, Capstone-style rounds, archive this term. */
+import { useEffect, useMemo, useState } from "react";
 import { EditIconButton } from "@/components/ActionIcons";
 import { PageCopyright, PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
@@ -11,6 +11,7 @@ import { api, ApiError } from "@/lib/api";
 
 type Stage = {
   id: number;
+  round: number;
   code: string;
   description: string;
   startDate: string | null;
@@ -34,6 +35,15 @@ type Snapshot = {
   missingQuotaNames: string[];
   hint: string;
   stages: Stage[];
+  enabledRound: number;
+  startedRound: number;
+  nextRound: number;
+  currentRoundOver: boolean;
+  canEnableNext: boolean;
+  canStartEnabled: boolean;
+  canStartAnotherRound: boolean;
+  canEndSession: boolean;
+  allStudentsPlaced: boolean;
 };
 
 function formatDate(value: string | null) {
@@ -42,6 +52,21 @@ function formatDate(value: string | null) {
   if (Number.isNaN(date.getTime())) return value;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+function ordinal(round: number) {
+  if (round === 1) return "1st";
+  if (round === 2) return "2nd";
+  if (round === 3) return "3rd";
+  return `${round}th`;
+}
+
+function roundTitle(round: number) {
+  return `${ordinal(round)} Round`;
+}
+
+function enableLabel(round: number) {
+  return round > 3 ? "Enable Another Round" : `Enable ${ordinal(round)} Round`;
 }
 
 export default function StagesPage() {
@@ -61,14 +86,19 @@ export default function StagesPage() {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Unable to load stages"));
   }, []);
 
-  async function run(action: () => Promise<unknown>, ok: string) {
+  async function run(action: () => Promise<Snapshot | unknown>, ok?: string) {
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      await action();
-      setMessage(ok);
-      await load();
+      const result = await action();
+      if (result && typeof result === "object" && "stages" in result) {
+        setData(result as Snapshot);
+        setYear((result as Snapshot).academicYear || year);
+      } else {
+        await load();
+      }
+      if (ok) setMessage(ok);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save");
     } finally {
@@ -76,18 +106,27 @@ export default function StagesPage() {
     }
   }
 
-  const anyOpen = Boolean(data?.yearReady && data.stages.some((stage) => stage.open));
+  const byRound = useMemo(() => {
+    const map = new Map<number, Stage[]>();
+    for (const stage of data?.stages ?? []) {
+      const list = map.get(stage.round) ?? [];
+      list.push(stage);
+      map.set(stage.round, list);
+    }
+    return [...map.entries()].sort((a, b) => a[0] - b[0]);
+  }, [data?.stages]);
 
   return (
     <div className="max-w-6xl">
       <PageCrumb items={["Stage Management"]} />
       <h1 className="text-2xl font-semibold">Stage Management</h1>
       <p className="mb-6 mt-1 text-sm text-slate-600">
-        First set the academic year. Then allocate a group quota to every active professor on Supervision Quota. Only
-        after that can you set stage start and end dates. A stage is open on those calendar days. Students are emailed
-        accept/reject results after the last day of the professor decision stage. Terms always run Sem B, then Summer. Archive this term when you are finished: accepted groups are stored, every student is removed from
-        User Management, groups are cleared, topics are kept, and every professor’s allocated quota is reset to 0. After
-        Sem B, Summer opens (allocate quotas again, then upload the next students). After Summer, the year is complete.
+        First set the academic year. Then allocate a group quota to every active professor on Supervision Quota. Enable a
+        round to create its stages, set the dates, then start the round. Professors enter topics in the first round only.
+        Students may apply to one topic per round; a group that is not accepted waits for the next round. After a round
+        ends you can enable another round if some students still need a topic, or end the session. Ending the session
+        clears the round schedule and resets every professor’s allocated quota to 0 for this semester. Terms always run
+        Sem B, then Summer. Archive this term when you are finished: accepted groups are stored, students are removed, topics stay.
       </p>
       {data?.hint ? <p className="mb-4 text-sm text-slate-700">{data.hint}</p> : null}
       {message ? <p className="mb-4 text-sm text-emerald-700">{message}</p> : null}
@@ -129,63 +168,77 @@ export default function StagesPage() {
         </Button>
       </form>
 
-      <section className="mb-8">
-        <div className="mb-3 flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-semibold">
-            {data?.yearReady ? `${formatAcademicYear(data.academicYear)} ${data.termLabel}` : "This Term"}
-          </h2>
-          {anyOpen ? <span className="text-xs font-medium uppercase text-teal-700">Started</span> : null}
-        </div>
-        <ScrollTable>
-          <table className={tableClass}>
-            <thead className="bg-[#ecfeff] text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Stage ID</th>
-                <th className="px-4 py-3">Description</th>
-                <th className="px-4 py-3">Start Date</th>
-                <th className="px-4 py-3">End Date</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(data?.stages ?? []).length === 0 ? (
-                <tr>
-                  <td className="px-3 py-8 text-center text-slate-500" colSpan={5}>
-                    No data available in table
-                  </td>
-                </tr>
-              ) : (
-                (data?.stages ?? []).map((stage, index) => (
-                  <tr key={stage.id} className="border-t text-slate-700">
-                    <td className="px-4 py-3">{index + 1}</td>
-                    <td className="px-4 py-3">{stage.description}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{formatDate(stage.startDate)}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{formatDate(stage.endDate)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end">
-                        {data?.quotasReady ? (
-                          <EditIconButton href={`/staff/stages/${stage.id}/edit`} />
-                        ) : (
-                          <span
-                            className="text-xs text-slate-400"
-                            title={
-                              data?.missingQuotaNames?.length
-                                ? `Allocate quotas first. Missing: ${data.missingQuotaNames.join(", ")}`
-                                : "Set the academic year, then allocate quotas, then edit dates."
-                            }
-                          >
-                            Quotas first
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </ScrollTable>
-      </section>
+      <RoundActions
+        data={data}
+        busy={busy}
+        onEnable={() =>
+          void run(() =>
+            api((data?.nextRound ?? 1) > 3 ? "/api/stages/enable-another-round" : "/api/stages/enable-round", {
+              method: "POST",
+              body: (data?.nextRound ?? 1) > 3 ? undefined : JSON.stringify({ round: data?.nextRound ?? 1 }),
+            }),
+          )
+        }
+        onStart={(round) =>
+          void run(() => api("/api/stages/start-round", { method: "POST", body: JSON.stringify({ round }) }))
+        }
+        onEnd={async () => {
+          if (
+            !confirm(
+              "End this session? The round schedule will be cleared and every professor’s allocated quota is reset to 0 for this semester.",
+            )
+          ) {
+            return;
+          }
+          await run(() => api("/api/stages/end-session", { method: "POST", body: "{}" }), "Session ended. Quotas are reset to 0.");
+        }}
+      />
+
+      {byRound.map(([round, stages]) => (
+        <RoundTable
+          key={round}
+          round={round}
+          stages={stages}
+          started={Boolean(data && round <= data.startedRound)}
+          canStart={Boolean(
+            data && round === data.enabledRound && data.canStartEnabled && (round !== 1 || data.quotasReady),
+          )}
+          showStart={Boolean(data && round === data.startedRound + 1 && round <= data.enabledRound)}
+          busy={busy}
+          blockedReason={startBlockedReason(data, round)}
+          onStart={() => void run(() => api("/api/stages/start-round", { method: "POST", body: JSON.stringify({ round }) }))}
+        />
+      ))}
+
+      <div className="mb-10">
+        {data?.startedRound && data.startedRound > 0 && !data.canEnableNext && !data.canStartEnabled ? (
+          <p className="text-sm text-slate-500">
+            Finish every stage in {roundTitle(data.startedRound)} before enabling the next round.
+          </p>
+        ) : null}
+        {data?.canStartEnabled && (data.enabledRound !== 1 || data.quotasReady) ? (
+          <p className="text-sm text-slate-500">
+            Check the dates for {roundTitle(data.enabledRound)}, then click Start {ordinal(data.enabledRound)} Round.
+          </p>
+        ) : null}
+        {data?.enabledRound === 1 && data.canStartEnabled && !data.quotasReady ? (
+          <p className="text-sm text-red-600">
+            Allocate a group quota to every active professor on Supervision Quota before starting the session
+            {data.missingQuotaNames.length > 0 ? `: ${data.missingQuotaNames.join(", ")}` : "."}
+          </p>
+        ) : null}
+        {data?.allStudentsPlaced ? (
+          <p className="text-sm text-slate-500">
+            Every student has been accepted after {roundTitle(data.startedRound)}. End the session instead of enabling
+            another round.
+          </p>
+        ) : null}
+        {data?.canStartAnotherRound ? (
+          <p className="text-sm text-slate-500">
+            Three rounds are finished. Enable another round if more students still need a topic, or end the session.
+          </p>
+        ) : null}
+      </div>
 
       <div className="mb-10">
         <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -195,24 +248,24 @@ export default function StagesPage() {
             disabled={busy || !data?.canArchive}
             title={
               data?.canArchive
-                ? "Store accepted groups, keep topics, and reset quotas to 0."
-                : "No stage can be open today. Waiting applications must be decided or withdrawn first."
+                ? "Store accepted groups, keep topics, and keep quotas at 0."
+                : "End the session first. No round can be in progress. Waiting applications must be decided or withdrawn."
             }
             className="rounded-md bg-[#ef5b5b] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#e04848] disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => {
               if (
                 !confirm(
                   data?.term === "SEM_B"
-                    ? "Archive Sem B? Accepted groups are stored. All students are removed from User Management, matching Capstone. Groups are cleared. Topics stay. Every professor’s allocated quota is reset to 0. Summer then opens; allocate quotas again, then upload the Summer students."
-                    : "Archive Summer? Accepted groups are stored. All remaining students are removed from User Management. Groups are cleared. Topics stay. Every professor’s allocated quota is reset to 0. This academic year is then complete.",
+                    ? "Archive Sem B? Accepted groups are stored. All students are removed from User Management. Groups are cleared. Topics stay. Summer then opens; allocate quotas again, then upload the Summer students."
+                    : "Archive Summer? Accepted groups are stored. All remaining students are removed from User Management. Groups are cleared. Topics stay. This academic year is then complete.",
                 )
               )
                 return;
               void run(
                 () => api("/api/archives", { method: "POST", body: "{}" }),
                 data?.term === "SEM_B"
-                  ? "Sem B is archived. Summer is now the current term. Allocate quotas again, then set the stage dates."
-                  : "Summer is archived. This academic year is complete. Allocate quotas again when you start the next year.",
+                  ? "Sem B is archived. Summer is now the current term. Allocate quotas again, then enable the first round."
+                  : "Summer is archived. This academic year is complete.",
               );
             }}
           >
@@ -223,10 +276,171 @@ export default function StagesPage() {
           {data
             ? `${data.acceptedCount} accepted group${data.acceptedCount === 1 ? "" : "s"}, ${data.pendingCount} waiting.`
             : ""}{" "}
-          Use this after the term is finished. Empty terms can still be archived so the next one can open.
+          End the session (quota reset) before archiving. Empty terms can still be archived so the next one can open.
         </p>
       </div>
       <PageCopyright />
     </div>
+  );
+}
+
+function startRoundNumber(data: Snapshot | null) {
+  if (!data) return 1;
+  if (data.enabledRound > data.startedRound) return data.enabledRound;
+  return Math.max(data.startedRound + 1, 1);
+}
+
+function startBlockedReason(data: Snapshot | null, round: number) {
+  if (!data?.yearReady) return "Set the academic year first.";
+  if (round !== data.startedRound + 1) return "Start the previous round first.";
+  if (data.enabledRound < round) return "Enable this round and set the dates first.";
+  if (data.allStudentsPlaced) return "Every student already has a project, so another round is not needed.";
+  if (round === 1 && !data.quotasReady) {
+    return data.missingQuotaNames.length > 0
+      ? `Allocate a group quota to every active professor before starting the session. Missing: ${data.missingQuotaNames.join(", ")}`
+      : "Allocate a group quota to every active professor before starting the session.";
+  }
+  if (!data.canStartEnabled) return "Set a start and end date for every stage in this round first.";
+  return undefined;
+}
+
+function RoundActions({
+  data,
+  busy,
+  onEnable,
+  onStart,
+  onEnd,
+}: {
+  data: Snapshot | null;
+  busy: boolean;
+  onEnable: () => void;
+  onStart: (round: number) => void;
+  onEnd: () => void;
+}) {
+  const nextRound = data?.nextRound || 1;
+  const startRound = startRoundNumber(data);
+  const startBlock = startBlockedReason(data, startRound);
+  const canStart = !startBlock;
+  return (
+    <div className="mb-8 flex flex-wrap items-center gap-3">
+      <h2 className="text-lg font-semibold">{roundTitle(nextRound)}</h2>
+      <button
+        type="button"
+        disabled={busy || !data?.yearReady || !data.canEnableNext}
+        title={
+          data?.canEnableNext
+            ? enableLabel(nextRound)
+            : data?.allStudentsPlaced
+              ? "Every student already has a project, so another round is not needed"
+              : !data?.yearReady
+                ? "Set the academic year first."
+                : "The next round can only be enabled after the current round has ended"
+        }
+        className="rounded-md bg-[#5c5c5c] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#4a4a4a] disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={onEnable}
+      >
+        {enableLabel(nextRound)}
+      </button>
+      <button
+        type="button"
+        disabled={busy || !canStart}
+        title={startBlock ?? `Start ${ordinal(startRound)} Round`}
+        className="rounded-md bg-[#0e7490] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#155e75] disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={() => onStart(startRound)}
+      >
+        Start {ordinal(startRound)} Round
+      </button>
+      <button
+        type="button"
+        disabled={busy || !data?.canEndSession}
+        title={
+          data?.canEndSession
+            ? data.allStudentsPlaced
+              ? "Every student has a project. End this session."
+              : "End this session, clear the round schedule, and reset quotas to 0"
+            : "End Session is available after the current round has ended, or after every student has a project"
+        }
+        className="rounded-md bg-[#ef5b5b] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#e04848] disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={onEnd}
+      >
+        End Session
+      </button>
+    </div>
+  );
+}
+
+function RoundTable({
+  round,
+  stages,
+  started,
+  canStart,
+  showStart,
+  busy,
+  blockedReason,
+  onStart,
+}: {
+  round: number;
+  stages: Stage[];
+  started: boolean;
+  canStart: boolean;
+  showStart: boolean;
+  busy: boolean;
+  blockedReason?: string;
+  onStart: () => void;
+}) {
+  return (
+    <section className="mb-8">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold">{roundTitle(round)}</h2>
+        {started ? <span className="text-xs font-medium uppercase text-teal-700">Started</span> : null}
+        {canStart ? (
+          <button
+            type="button"
+            disabled={busy}
+            className="rounded-md bg-[#0e7490] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#155e75] disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={onStart}
+          >
+            Start {ordinal(round)} Round
+          </button>
+        ) : showStart || blockedReason ? (
+          <button
+            type="button"
+            disabled
+            title={blockedReason}
+            className="rounded-md bg-[#0e7490] px-3 py-1.5 text-sm font-medium text-white opacity-50"
+          >
+            Start {ordinal(round)} Round
+          </button>
+        ) : null}
+      </div>
+      <ScrollTable>
+        <table className={tableClass}>
+          <thead className="bg-[#ecfeff] text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="px-4 py-3">Stage ID</th>
+              <th className="px-4 py-3">Description</th>
+              <th className="px-4 py-3">Start Date</th>
+              <th className="px-4 py-3">End Date</th>
+              <th className="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stages.map((stage, index) => (
+              <tr key={stage.id} className="border-t text-slate-700">
+                <td className="px-4 py-3">{index + 1}</td>
+                <td className="px-4 py-3">{stage.description}</td>
+                <td className="whitespace-nowrap px-4 py-3">{formatDate(stage.startDate)}</td>
+                <td className="whitespace-nowrap px-4 py-3">{formatDate(stage.endDate)}</td>
+                <td className="px-4 py-3">
+                  <div className="flex justify-end">
+                    <EditIconButton href={`/staff/stages/${stage.id}/edit`} />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollTable>
+    </section>
   );
 }

@@ -14,6 +14,14 @@ export type ManualAudience = (typeof MANUAL_AUDIENCES)[number];
 const MANUAL_DIR = path.join(process.cwd(), "uploads", "manuals");
 const MAX_BYTES = 10 * 1024 * 1024;
 const MANUAL_NOTE = "The user manual for your role is attached.";
+const ATTACHMENT_TTL_MS = 60_000;
+
+type RoleAttachment = { filename: string; path: string; contentType: "application/pdf" };
+const attachmentCache = new Map<string, { at: number; value: RoleAttachment | undefined }>();
+
+export function clearManualAttachmentCache() {
+  attachmentCache.clear();
+}
 
 const DOWNLOAD_NAME: Record<ManualAudience, string> = {
   staff: "DS-Research-Staff-Manual.pdf",
@@ -110,6 +118,7 @@ export async function saveManual(audience: ManualAudience, buffer: Buffer, origi
   await ensureDir();
   const storedPath = path.join(MANUAL_DIR, storedName(audience));
   await fs.writeFile(storedPath, buffer);
+  clearManualAttachmentCache();
   const row = await prisma.userManual.upsert({
     where: { audience },
     update: {
@@ -146,21 +155,35 @@ export async function attachmentForRecipient(
   options?: { templateName?: string; attach?: boolean },
 ) {
   if (!shouldAttachRoleManual(options?.templateName, options?.attach ?? true)) return undefined;
-  const user = await prisma.user.findFirst({ where: { email: toEmail } });
-  if (!user) return undefined;
+  const cached = attachmentCache.get(toEmail);
+  if (cached && Date.now() - cached.at < ATTACHMENT_TTL_MS) return cached.value;
+  const user = await prisma.user.findFirst({
+    where: { email: toEmail },
+    select: { role: true },
+  });
+  if (!user) {
+    attachmentCache.set(toEmail, { at: Date.now(), value: undefined });
+    return undefined;
+  }
   const audience = audienceForRole(user.role);
   const row = await prisma.userManual.findUnique({ where: { audience } });
-  if (!row) return undefined;
+  if (!row) {
+    attachmentCache.set(toEmail, { at: Date.now(), value: undefined });
+    return undefined;
+  }
   try {
     await fs.access(row.storedPath);
   } catch {
+    attachmentCache.set(toEmail, { at: Date.now(), value: undefined });
     return undefined;
   }
-  return {
+  const value: RoleAttachment = {
     filename: DOWNLOAD_NAME[audience],
     path: row.storedPath,
-    contentType: "application/pdf" as const,
+    contentType: "application/pdf",
   };
+  attachmentCache.set(toEmail, { at: Date.now(), value });
+  return value;
 }
 
 export function withManualNote(body: string, attached: boolean) {

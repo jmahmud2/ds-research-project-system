@@ -1,25 +1,25 @@
 "use client";
 
-/** Applications for the signed-in student’s group. The leader can withdraw a waiting one. */
+/** Capstone My Projects layout: title only, supervisor, group, status, members — description is not in the title column. */
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ApplicationTable } from "@/components/ApplicationTable";
 import { PageCrumb } from "@/components/PageChrome";
+import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import type { Me } from "@/lib/session";
-import type { Application } from "@/lib/types";
+import { useSession } from "@/lib/session";
+import { statusLabel, type Application } from "@/lib/types";
+
+const REJECTED_REMARK =
+  "This topic will not appear for you in the upcoming rounds because the supervisor has rejected you for this topic.";
 
 export default function MyApplicationsPage() {
   const [rows, setRows] = useState<Application[]>([]);
-  const [me, setMe] = useState<Me | null>(null);
+  const me = useSession();
   const [error, setError] = useState("");
 
   async function load() {
-    const [session, data] = await Promise.all([
-      api<Me>("/api/auth/me"),
-      api<{ applications: Application[] }>("/api/applications/mine"),
-    ]);
-    setMe(session);
+    const data = await api<{ applications: Application[] }>("/api/applications/mine");
     setRows(data.applications);
   }
 
@@ -28,37 +28,87 @@ export default function MyApplicationsPage() {
   }, []);
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0">
       <PageCrumb items={["My Applications"]} />
-      <div>
-        <h1 className="text-2xl font-semibold">My Applications</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Your group’s applications. The leader can withdraw a waiting application and then apply to another topic.
-        </p>
+      <h1 className="text-2xl font-semibold">My Applications</h1>
+      <p className="mt-1 text-sm text-slate-600">
+        Each entry includes the project title and the names of corresponding team members. The leader can withdraw a
+        waiting application in the same round. If it is rejected, wait for the next round.
+      </p>
+      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+      <div className="mt-4">
+        <ScrollTable>
+          <table className={tableClass}>
+            <thead className="bg-[#ecfeff] text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-3 py-3">Project Title</th>
+                <th className="px-3 py-3">Supervisor</th>
+                <th className="px-3 py-3">Project Type</th>
+                <th className="px-3 py-3">Group Name</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="px-3 py-3">Members</th>
+                <th className="px-3 py-3">Remarks</th>
+                <th className="px-3 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td className="px-3 py-8 text-center text-slate-500" colSpan={8}>
+                    You have not yet selected any projects. For assistance with the selection process, please get in
+                    touch with the administrative staff.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row) => {
+                  const canWithdraw =
+                    row.status === "pending" && me && row.group.leader.id === me.user.id;
+                  return (
+                    <tr key={row.id} className="border-t align-top text-slate-700">
+                      <td className="whitespace-nowrap px-3 py-3">{row.topic.title}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{row.topic.owner.name}</td>
+                      <td className="whitespace-nowrap px-3 py-3">Group</td>
+                      <td className="whitespace-nowrap px-3 py-3">{row.group.name}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{statusLabel(row.status)}</td>
+                      <td className="whitespace-nowrap px-3 py-3">
+                        <Link className="text-[#0e7490] underline" href={`/student/applications/${row.id}/members`}>
+                          View members
+                        </Link>
+                      </td>
+                      <td className="max-w-md px-3 py-3">
+                        {row.status === "rejected" ? REJECTED_REMARK : row.topic.remarks?.trim() || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right">
+                        {canWithdraw ? (
+                          <Button
+                            variant="secondary"
+                            onClick={async () => {
+                              setError("");
+                              try {
+                                await api(`/api/applications/${row.id}/withdraw`, { method: "POST" });
+                                setRows((current) => current.filter((item) => item.id !== row.id));
+                              } catch (err) {
+                                setError(err instanceof ApiError ? err.message : "Could not withdraw");
+                              }
+                            }}
+                          >
+                            Withdraw
+                          </Button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </ScrollTable>
       </div>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <ApplicationTable
-        rows={rows}
-        membersHref={(row) => `/student/applications/${row.id}/members`}
-        actions={(row) =>
-          row.status === "pending" && me && row.group.leader.id === me.user.id ? (
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                setError("");
-                try {
-                  await api(`/api/applications/${row.id}/withdraw`, { method: "POST" });
-                  await load();
-                } catch (err) {
-                  setError(err instanceof ApiError ? err.message : "Could not withdraw");
-                }
-              }}
-            >
-              Withdraw Application
-            </Button>
-          ) : null
-        }
-      />
+      <p className="mt-3 text-sm text-slate-400">
+        Showing {rows.length === 0 ? 0 : 1} to {rows.length} of {rows.length} entries
+      </p>
     </div>
   );
 }

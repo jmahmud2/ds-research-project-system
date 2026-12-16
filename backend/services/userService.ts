@@ -343,7 +343,7 @@ export const userService = {
   },
 
   /** Resets to the default password and sends the Send Password template. */
-  async sendPasswordToUser(id: number, extras?: MailComposeOptions) {
+  async sendPasswordToUser(id: number, extras?: MailComposeOptions, waitForMail = true) {
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user) throw new AppError(404, "User not found", "NOT_FOUND");
     const password = defaultPasswordFor(user.role, user.eid, user.studentId);
@@ -351,7 +351,7 @@ export const userService = {
       where: { id },
       data: { passwordHash: await hashPassword(password), mustChangePassword: false },
     });
-    const log = await sendTemplatedMail({
+    const send = sendTemplatedMail({
       templateName: TemplateName.sendPassword,
       to: user.email,
       studentEid: user.eid,
@@ -363,6 +363,11 @@ export const userService = {
       },
       ...extras,
     });
+    if (!waitForMail) {
+      void send;
+      return { ok: true };
+    }
+    const log = await send;
     if (log.status !== "success") {
       throw new AppError(502, log.errorMessage || "The mail relay rejected this message.", "MAIL_FAILED");
     }
@@ -371,7 +376,7 @@ export const userService = {
 
   async sendPasswordsToUsers(ids: number[]) {
     for (const id of ids) {
-      await this.sendPasswordToUser(id);
+      await this.sendPasswordToUser(id, undefined, false);
     }
     return { sent: ids.length };
   },
@@ -385,17 +390,15 @@ export const userService = {
     const uniqueIds = [...new Set(ids)];
     if (resolveTemplateName(input.template ?? "") === TemplateName.sendPassword) {
       for (const id of uniqueIds) {
-        await this.sendPasswordToUser(id, extras);
+        await this.sendPasswordToUser(id, extras, false);
       }
       return { sent: uniqueIds.length };
     }
     const users = await prisma.user.findMany({ where: { id: { in: uniqueIds } } });
     if (users.length === 0) throw new AppError(400, "No users found", "NO_USERS");
-    let sent = 0;
-    let lastError: string | undefined;
     for (const user of users) {
       const params = userMailParams(user);
-      const log = await sendDirectMail({
+      void sendDirectMail({
         to: user.email,
         studentEid: user.eid,
         subject: fillPlaceholders(input.subject, params),
@@ -403,13 +406,8 @@ export const userService = {
         template: input.template || "Custom",
         ...extras,
       });
-      if (log.status === "success") sent += 1;
-      else lastError = log.errorMessage ?? undefined;
     }
-    if (sent === 0) {
-      throw new AppError(502, lastError || "The mail relay rejected this message.", "MAIL_FAILED");
-    }
-    return { sent };
+    return { sent: users.length };
   },
 
   /** Professors on the system. Students apply to a topic, not directly to a person. */

@@ -1,6 +1,6 @@
 /**
  * Group applications to faculty topics.
- * Only the leader applies. One waiting application per group.
+ * Only the leader applies. One topic per allocation round. Unaccepted groups wait for the next round.
  * Accept withdraws other waiting applications for those members and counts against the topic quota.
  * Students are emailed results after the accept/reject stage end date, not when a professor clicks Accept or Reject.
  * A staff placement is accepted immediately and does not email the professor.
@@ -12,17 +12,32 @@ import { personDisplayName, teacherDisplayName } from "../utils/names.js";
 import { TemplateName } from "../utils/templateNames.js";
 import { membersText, shapeGroup } from "./groupService.js";
 import { notifyUser } from "./notify.js";
+import { wasRejectedFromTopic } from "../utils/quota.js";
 import { quotaService } from "./quotaService.js";
 import { settingsService } from "./settingsService.js";
+
+const userPublic = {
+  select: {
+    id: true,
+    eid: true,
+    firstName: true,
+    lastName: true,
+    studentId: true,
+    email: true,
+    course: true,
+    programme: true,
+    department: true,
+  },
+} as const;
 
 const include = {
   group: {
     include: {
-      leader: true,
-      members: { include: { user: true }, orderBy: { id: "asc" as const } },
+      leader: userPublic,
+      members: { include: { user: userPublic }, orderBy: { id: "asc" as const } },
     },
   },
-  topic: { include: { owner: true } },
+  topic: { include: { owner: userPublic } },
 } satisfies Prisma.ApplicationInclude;
 
 type AppRow = Prisma.ApplicationGetPayload<{ include: typeof include }>;
@@ -186,6 +201,7 @@ export const applicationService = {
     if (!(await settingsService.applicationsOpen())) {
       throw new AppError(400, "Applications are closed.", "APPLICATIONS_CLOSED");
     }
+    const round = await settingsService.getStartedRound();
     const group = await prisma.projectGroup.findFirst({
       where: { leaderId },
       include: { members: true },
@@ -198,12 +214,29 @@ export const applicationService = {
         "INVITES_PENDING",
       );
     }
-    const waiting = await prisma.application.findFirst({ where: { groupId: group.id, status: "pending" } });
-    if (waiting) {
-      throw new AppError(400, "Your group already has a waiting application. Withdraw it before you apply again.", "PENDING_EXISTS");
-    }
     const placed = await prisma.application.findFirst({ where: { groupId: group.id, status: "accepted" } });
     if (placed) throw new AppError(400, "Your group is already placed.", "ALREADY_PLACED");
+    const thisRound = await prisma.application.findFirst({
+      where: { groupId: group.id, round, status: { notIn: ["withdrawn"] } },
+    });
+    if (thisRound?.status === "pending") {
+      throw new AppError(
+        400,
+        "Your group already applied to a topic this round. Withdraw it first, or wait for the next round if it is rejected.",
+        "ALREADY_APPLIED",
+      );
+    }
+    if (thisRound?.status === "rejected") {
+      throw new AppError(
+        400,
+        "This application was not accepted. Your group can apply again in the next round.",
+        "WAIT_NEXT_ROUND",
+      );
+    }
+    const memberIds = group.members.map((member) => member.userId);
+    if (await wasRejectedFromTopic(topicId, memberIds)) {
+      throw new AppError(400, "Your group was rejected from that topic. It is not available in later rounds.", "TOPIC_REJECTED");
+    }
     const topic = await prisma.topic.findUnique({ where: { id: topicId }, include: { owner: true } });
     if (!topic || !topic.visibleToStudents) {
       throw new AppError(400, "That topic is not open for applications.", "TOPIC_HIDDEN");
@@ -215,7 +248,7 @@ export const applicationService = {
       throw new AppError(400, "That topic has no remaining group places.", "QUOTA_FULL");
     }
     const row = await prisma.application.create({
-      data: { groupId: group.id, topicId, status: "pending" },
+      data: { groupId: group.id, topicId, round, status: "pending" },
       include,
     });
     await notifyUser(TemplateName.applicationSubmitted, row.topic.owner, {
@@ -296,7 +329,7 @@ export const applicationService = {
   async staffPlace(groupId: number, topicId: number) {
     const group = await prisma.projectGroup.findUnique({
       where: { id: groupId },
-      include: { members: { include: { user: true } }, leader: true },
+      include: { members: { include: { user: userPublic } }, leader: userPublic },
     });
     if (!group) throw new AppError(404, "Group not found.", "NOT_FOUND");
     const placed = await prisma.application.findFirst({ where: { groupId, status: "accepted" } });
@@ -324,7 +357,14 @@ export const applicationService = {
         throw new AppError(400, "That topic has no remaining group places.", "QUOTA_FULL");
       }
       const row = await tx.application.create({
-        data: { groupId, topicId, status: "accepted", placedByStaff: true, decidedAt: now },
+        data: {
+          groupId,
+          topicId,
+          round: await settingsService.getStartedRound(),
+          status: "accepted",
+          placedByStaff: true,
+          decidedAt: now,
+        },
         include,
       });
       const memberIds = group.members.map((member) => member.userId);
@@ -353,10 +393,11 @@ export const applicationService = {
    * After the accept/reject end date: leftover waiting applications become rejected,
    * then every student is emailed the outcome (once per term, from the poller).
    */
-  async mailOutcomesAfterSelectDeadline() {
+  async mailOutcomesAfterSelectDeadline(round?: number) {
     const now = new Date();
+    const currentRound = round ?? (await settingsService.getStartedRound());
     await prisma.application.updateMany({
-      where: { status: "pending" },
+      where: { status: "pending", ...(currentRound > 0 ? { round: currentRound } : {}) },
       data: { status: "rejected", decidedAt: now },
     });
     const rejectedMail = await this.notifyRejectedStudents();

@@ -7,7 +7,7 @@ import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTabl
 import { Button, Input, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { normalizeLastName } from "@/lib/names";
-import type { Me } from "@/lib/session";
+import { useSession, type Me } from "@/lib/session";
 import type { ProjectGroup } from "@/lib/types";
 
 type Person = { surname: string; givenNames: string; eid: string; studentId: string; email: string };
@@ -42,7 +42,7 @@ function personFromMe(user: Me["user"]): Person {
 
 export default function MyGroupPage() {
   const [group, setGroup] = useState<ProjectGroup | null>(null);
-  const [me, setMe] = useState<Me | null>(null);
+  const me = useSession();
   const [name, setName] = useState("");
   const [memberCount, setMemberCount] = useState(5);
   const [members, setMembers] = useState<Person[]>(Array.from({ length: 5 }, emptyPerson));
@@ -51,17 +51,13 @@ export default function MyGroupPage() {
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const [session, data] = await Promise.all([
-      api<Me>("/api/auth/me"),
-      api<{ group: ProjectGroup | null }>("/api/groups/mine"),
-    ]);
-    setMe(session);
+    const data = await api<{ group: ProjectGroup | null }>("/api/groups/mine");
     setGroup(data.group);
-    if (!data.group && session.user) {
-      const count = memberCountFor(session.user.course);
+    if (!data.group && me?.user) {
+      const count = memberCountFor(me.user.course);
       setMemberCount(count || 5);
       setMembers([
-        personFromMe(session.user),
+        personFromMe(me.user),
         ...Array.from({ length: Math.max(0, (count || 5) - 1) }, emptyPerson),
       ]);
     }
@@ -70,6 +66,16 @@ export default function MyGroupPage() {
   useEffect(() => {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load your group"));
   }, []);
+
+  useEffect(() => {
+    if (group || !me?.user) return;
+    const count = me.user.course === "DSC6002" ? 5 : memberCountFor(me.user.course);
+    setMemberCount(count || 5);
+    setMembers((rows) => {
+      if (rows[0]?.eid) return rows;
+      return [personFromMe(me.user), ...Array.from({ length: Math.max(0, (count || 5) - 1) }, emptyPerson)];
+    });
+  }, [me, group]);
 
   function setMemberCountAndRows(next: number) {
     setMemberCount(next);

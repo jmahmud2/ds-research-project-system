@@ -71,6 +71,9 @@ model User {
   groupsLed          ProjectGroup[] @relation("GroupLeader")
   groupMemberships   GroupMember[]
   quotas             TeacherQuota[]
+
+  @@index([email])
+  @@index([role])
 }
 
 /// Master's programmes that use this system. Staff add names on Programme Management.
@@ -100,14 +103,18 @@ model Setting {
   value String @db.VarChar(255)
 }
 
-/// One-term catalogue, like Capstone stages but without extra rounds. Dates are calendar days.
+/// Allocation-round catalogue, like Capstone. Round 1 includes topic entry; later rounds do not.
 model Stage {
   id          Int       @id @default(autoincrement())
-  code        String    @unique @db.VarChar(64)
+  round       Int       @default(1)
+  code        String    @db.VarChar(64)
   description String    @db.VarChar(255)
   sortOrder   Int       @default(0)
   startDate   DateTime?
   endDate     DateTime?
+
+  @@unique([round, code])
+  @@index([round])
 }
 
 /// How many groups a professor may take this academic year (Sem B and Summer). Used is the sum of topic groupQuota.
@@ -170,11 +177,13 @@ model GroupMember {
   @@unique([userId])
 }
 
-/// A group applies to one faculty topic. One waiting application per group.
+/// A group applies to one faculty topic. One live application per group per allocation round.
 model Application {
   id            Int               @id @default(autoincrement())
   groupId       Int
   topicId       Int
+  /// Allocation round inside the current term (Capstone-style).
+  round         Int               @default(1)
   status        ApplicationStatus @default(pending)
   /// Staff leftover placement. The topic owner is not emailed.
   placedByStaff Boolean           @default(false)
@@ -185,6 +194,8 @@ model Application {
 
   @@index([groupId, status])
   @@index([topicId, status])
+  @@index([groupId, round])
+  @@index([status])
 }
 
 model EmailTemplate {
@@ -239,6 +250,7 @@ model Archive {
   records      ArchiveRecord[]
 
   @@unique([academicYear, term])
+  @@index([academicYear])
 }
 
 /// One student on an accepted group. Term is Sem B or Summer for that academic year.

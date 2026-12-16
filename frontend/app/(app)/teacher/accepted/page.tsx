@@ -51,7 +51,7 @@ export default function TeacherAcceptedPage() {
               setError("");
               try {
                 await api(`/api/applications/${row.id}/reject`, { method: "POST" });
-                await load();
+                setRows((current) => current.filter((item) => item.id !== row.id));
               } catch (err) {
                 setError(err instanceof ApiError ? err.message : "Could not reject");
               }

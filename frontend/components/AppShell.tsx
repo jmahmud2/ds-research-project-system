@@ -11,7 +11,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { ViewSwitcher } from "@/components/ViewSwitcher";
 import { api } from "@/lib/api";
 import { personDisplayName, teacherDisplayName } from "@/lib/names";
-import type { Me, SessionPerson } from "@/lib/session";
+import { SessionContext, type Me, type SessionPerson } from "@/lib/session";
 
 const NAV = {
   staff: [
@@ -200,7 +200,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           </div>
         </header>
-        <main className="min-h-0 w-full min-w-0 flex-1 overflow-auto p-3 sm:p-4 lg:p-6">{children}</main>
+        <main className="min-h-0 w-full min-w-0 flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
+          <SessionContext.Provider value={me}>{children}</SessionContext.Provider>
+        </main>
       </div>
     </div>
   );

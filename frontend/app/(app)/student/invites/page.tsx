@@ -72,7 +72,7 @@ export default function InvitesPage() {
                             setBusy(row.id);
                             try {
                               await api(`/api/groups/invites/${row.id}/accept`, { method: "POST" });
-                              await load();
+                              setRows((current) => current.filter((item) => item.id !== row.id));
                             } catch (err) {
                               setError(err instanceof Error ? err.message : "Could not accept");
                             } finally {
@@ -89,7 +89,7 @@ export default function InvitesPage() {
                             setBusy(row.id);
                             try {
                               await api(`/api/groups/invites/${row.id}/decline`, { method: "POST" });
-                              await load();
+                              setRows((current) => current.filter((item) => item.id !== row.id));
                             } catch (err) {
                               setError(err instanceof Error ? err.message : "Could not decline");
                             } finally {

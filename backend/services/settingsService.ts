@@ -1,11 +1,23 @@
 /**
- * One academic year. Terms run Sem B, then Summer. Open/closed comes from Stage Management dates.
- * Archiving Sem B opens Summer. Archiving Summer resets the year.
+ * One academic year. Terms run Sem B, then Summer.
+ * Allocation rounds inside a term follow Capstone: Enable, set dates, Start.
+ * Open/closed uses the started round’s calendar days.
  */
 import type { Term } from "@prisma/client";
 import { prisma } from "../database/index.js";
 import { AppError } from "../utils/errors.js";
-import { isStageOpenOn, parseDateInput, STAGE_TEMPLATES, StageCode } from "../utils/stages.js";
+import { logger } from "../utils/logger.js";
+import { hideFilledTopics } from "../utils/quota.js";
+import {
+  CATALOG_STAGE_CODES,
+  TOTAL_ROUNDS,
+  catalogCodesForRound,
+  isStageDateOver,
+  isStageOpenOn,
+  parseDateInput,
+  stagesForRound,
+  StageCode,
+} from "../utils/stages.js";
 import { formatAcademicYear, nextTerm, parseAcademicYear, parseTerm, termLabel } from "../utils/term.js";
 import { TemplateName } from "../utils/templateNames.js";
 import { notifyUser } from "./notify.js";
@@ -13,11 +25,16 @@ import { quotaService } from "./quotaService.js";
 
 const YEAR_KEY = "cycle.academicYear";
 const TERM_KEY = "cycle.term";
+const STARTED_KEY = "cycle.startedRound";
 const MAILED_APPLY_KEY = "mailed.applications";
 const MAILED_RESULTS_KEY = "mailed.selectResults";
+const WINDOWS_TTL_MS = 2000;
+
+let windowsCache: { at: number; value: WindowSnapshot } | null = null;
 
 function publicStage(row: {
   id: number;
+  round: number;
   code: string;
   description: string;
   sortOrder: number;
@@ -27,6 +44,7 @@ function publicStage(row: {
   const open = isStageOpenOn(row);
   return {
     id: row.id,
+    round: row.round,
     code: row.code,
     description: row.description,
     sortOrder: row.sortOrder,
@@ -36,20 +54,155 @@ function publicStage(row: {
   };
 }
 
-async function ensureStages() {
-  for (const template of STAGE_TEMPLATES) {
-    await prisma.stage.upsert({
-      where: { code: template.code },
-      create: { code: template.code, description: template.description, sortOrder: template.sortOrder },
-      update: {},
-    });
-  }
-  return prisma.stage.findMany({ orderBy: { sortOrder: "asc" } });
+function invalidateWindows() {
+  windowsCache = null;
 }
 
-async function clearStageDates() {
-    await prisma.stage.updateMany({ data: { startDate: null, endDate: null } });
-    await prisma.setting.deleteMany({ where: { key: { in: [MAILED_APPLY_KEY, MAILED_RESULTS_KEY] } } });
+function catalogOrder(code: string) {
+  const index = CATALOG_STAGE_CODES.indexOf(code as (typeof CATALOG_STAGE_CODES)[number]);
+  return index === -1 ? 99 : index;
+}
+
+function addDays(date: Date, days: number) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function isOver(stages: { endDate: Date | null }[], now = new Date()) {
+  const dated = stages.filter((row): row is { endDate: Date } => Boolean(row.endDate));
+  if (dated.length === 0) return false;
+  const lastEnd = dated.reduce((latest, row) => (row.endDate > latest ? row.endDate : latest), dated[0].endDate);
+  return isStageDateOver(lastEnd, now);
+}
+
+function datesReady(stages: { code: string; startDate: Date | null; endDate: Date | null }[], round: number) {
+  const required = catalogCodesForRound(round);
+  if (stages.length < required.length) return false;
+  const codes = new Set(stages.map((row) => row.code));
+  return (
+    required.every((code) => codes.has(code)) &&
+    stages.every((row) => row.startDate && row.endDate && row.startDate <= row.endDate)
+  );
+}
+
+async function catalogStages(round: number) {
+  const stages = await prisma.stage.findMany({
+    where: { round, code: { in: catalogCodesForRound(round) } },
+  });
+  stages.sort((a, b) => catalogOrder(a.code) - catalogOrder(b.code));
+  return stages;
+}
+
+async function allCatalogStages() {
+  const stages = await prisma.stage.findMany({
+    where: { code: { in: [...CATALOG_STAGE_CODES] } },
+  });
+  stages.sort((a, b) => a.round - b.round || catalogOrder(a.code) - catalogOrder(b.code));
+  return stages;
+}
+
+async function dropTeacherEnterAfterRoundOne() {
+  await prisma.stage.deleteMany({
+    where: { round: { gt: 1 }, code: StageCode.TEACHER_ENTER_TOPICS },
+  });
+}
+
+async function getStartedRound() {
+  const row = await prisma.setting.findUnique({ where: { key: STARTED_KEY } });
+  return row ? Number(row.value) || 0 : 0;
+}
+
+async function setStartedRound(round: number) {
+  await prisma.setting.upsert({
+    where: { key: STARTED_KEY },
+    create: { key: STARTED_KEY, value: String(round) },
+    update: { value: String(round) },
+  });
+}
+
+/** Every student is on an accepted group. */
+async function allStudentsPlaced() {
+  const studentCount = await prisma.user.count({ where: { role: "student" } });
+  if (studentCount === 0) return false;
+  const placed = await prisma.application.findMany({
+    where: { status: "accepted" },
+    include: { group: { include: { members: true } } },
+  });
+  const placedIds = [...new Set(placed.flatMap((row) => row.group.members.map((member) => member.userId)))];
+  const leftover = await prisma.user.count({
+    where: placedIds.length ? { role: "student", id: { notIn: placedIds } } : { role: "student" },
+  });
+  return leftover === 0;
+}
+
+async function createRoundStages(round: number, fromDate?: Date) {
+  await dropTeacherEnterAfterRoundOne();
+  const existing = await catalogStages(round);
+  const existingCodes = new Set(existing.map((row) => row.code));
+  const startBase = fromDate ?? new Date();
+  const templates = stagesForRound(round);
+  const missing = templates.filter((item) => !existingCodes.has(item.code));
+  if (missing.length === 0) return existing;
+  await prisma.stage.createMany({
+    data: missing.map((item) => {
+      const slot = Math.max(templates.findIndex((template) => template.code === item.code), 0);
+      const startDate = addDays(startBase, slot * 10);
+      return {
+        round,
+        code: item.code,
+        description: item.description,
+        sortOrder: item.sortOrder,
+        startDate,
+        endDate: addDays(startDate, 9),
+      };
+    }),
+  });
+  return catalogStages(round);
+}
+
+async function resetTermQuotas(academicYear: string) {
+  await prisma.topic.updateMany({ data: { groupQuota: 0 } });
+  await prisma.teacherQuota.updateMany({ where: { academicYear }, data: { allocated: 0 } });
+}
+
+async function clearStageSchedule() {
+  await prisma.stage.deleteMany();
+  await prisma.setting.deleteMany({
+    where: {
+      OR: [
+        { key: STARTED_KEY },
+        { key: { startsWith: MAILED_APPLY_KEY } },
+        { key: { startsWith: MAILED_RESULTS_KEY } },
+      ],
+    },
+  });
+  invalidateWindows();
+}
+
+async function yearTerm() {
+  const yearRow = await prisma.setting.findUnique({ where: { key: YEAR_KEY } });
+  const termRow = await prisma.setting.findUnique({ where: { key: TERM_KEY } });
+  const academicYear = parseAcademicYear(yearRow?.value) ?? "";
+  const term = parseTerm(termRow?.value);
+  return { academicYear, term, yearReady: Boolean(academicYear && term) };
+}
+
+async function stageFlags() {
+  const { academicYear, term, yearReady } = await yearTerm();
+  const startedRound = yearReady ? await getStartedRound() : 0;
+  const live = startedRound > 0 ? await catalogStages(startedRound) : [];
+  const byCode = new Map(live.map((row) => [row.code, row]));
+  const empty = { startDate: null, endDate: null };
+  return {
+    academicYear,
+    term,
+    yearReady,
+    startedRound,
+    topicsOpen: yearReady && startedRound === 1 && isStageOpenOn(byCode.get(StageCode.TEACHER_ENTER_TOPICS) ?? empty),
+    applicationsOpen: yearReady && startedRound >= 1 && isStageOpenOn(byCode.get(StageCode.STUDENT_APPLY) ?? empty),
+    selectOpen: yearReady && startedRound >= 1 && isStageOpenOn(byCode.get(StageCode.TEACHER_SELECT) ?? empty),
+  };
 }
 
 export type WindowSnapshot = {
@@ -71,6 +224,15 @@ export type WindowSnapshot = {
   missingQuotaNames: string[];
   hint: string;
   stages: ReturnType<typeof publicStage>[];
+  enabledRound: number;
+  startedRound: number;
+  nextRound: number;
+  currentRoundOver: boolean;
+  canEnableNext: boolean;
+  canStartEnabled: boolean;
+  canStartAnotherRound: boolean;
+  canEndSession: boolean;
+  allStudentsPlaced: boolean;
 };
 
 async function archivedTermsFor(year: string) {
@@ -79,50 +241,99 @@ async function archivedTermsFor(year: string) {
   return rows.map((row) => row.term);
 }
 
+function roundHint(args: {
+  yearReady: boolean;
+  yearComplete: boolean;
+  academicYear: string;
+  term: Term | null;
+  quotasReady: boolean;
+  missingQuotaNames: string[];
+  topicsOpen: boolean;
+  applicationsOpen: boolean;
+  selectOpen: boolean;
+  startedRound: number;
+  enabledRound: number;
+}) {
+  if (args.yearComplete) {
+    return `${formatAcademicYear(args.academicYear)} is fully archived (Sem B and Summer). Set the next academic year to start Sem B.`;
+  }
+  if (!args.yearReady) {
+    return "Set the academic year. Terms run Sem B, then Summer. Enable a round, set dates, then Start the round.";
+  }
+  const label = `${formatAcademicYear(args.academicYear)} ${termLabel(args.term)}`;
+  if (!args.quotasReady) {
+    return `${label}. Allocate a group quota to every active professor on Supervision Quota before you start round 1. Missing: ${args.missingQuotaNames.join(", ")}.`;
+  }
+  const openBits = [
+    args.topicsOpen ? "professors may enter topics" : "",
+    args.applicationsOpen ? "groups may apply" : "",
+    args.selectOpen ? "professors may accept or reject" : "",
+  ].filter(Boolean);
+  if (openBits.length) return `${label}: ${openBits.join("; ")}.`;
+  if (args.startedRound > 0) {
+    return `${label}. Round ${args.startedRound} is started. After it ends, enable the next round for unplaced groups, or end the session.`;
+  }
+  if (args.enabledRound > 0) {
+    return `${label}. Round ${args.enabledRound} is enabled. Set the dates, then start the round.`;
+  }
+  return `${label}. Enable the first round, set dates, then start it. End the session when the term’s allocation is finished — that resets quotas to 0.`;
+}
+
 export const settingsService = {
+  invalidate() {
+    invalidateWindows();
+  },
+
+  async ensureReady() {
+    await dropTeacherEnterAfterRoundOne();
+  },
+
   async resetLiveTerm() {
-    await prisma.setting.deleteMany({ where: { key: { in: [YEAR_KEY, TERM_KEY, MAILED_APPLY_KEY, MAILED_RESULTS_KEY] } } });
-    await clearStageDates();
+    await prisma.setting.deleteMany({
+      where: { key: { in: [YEAR_KEY, TERM_KEY, STARTED_KEY, MAILED_APPLY_KEY, MAILED_RESULTS_KEY] } },
+    });
+    await prisma.stage.deleteMany();
+    invalidateWindows();
+  },
+
+  async getStartedRound() {
+    return getStartedRound();
   },
 
   async getWindows(): Promise<WindowSnapshot> {
-    const stages = await ensureStages();
-    const yearRow = await prisma.setting.findUnique({ where: { key: YEAR_KEY } });
-    const termRow = await prisma.setting.findUnique({ where: { key: TERM_KEY } });
-    const academicYear = parseAcademicYear(yearRow?.value) ?? "";
-    const term = parseTerm(termRow?.value);
+    if (windowsCache && Date.now() - windowsCache.at < WINDOWS_TTL_MS) return windowsCache.value;
+    await dropTeacherEnterAfterRoundOne();
+    const flags = await stageFlags();
+    const { academicYear, term, yearReady, startedRound, topicsOpen, applicationsOpen, selectOpen } = flags;
+    const stages = yearReady ? await allCatalogStages() : [];
     const archivedTerms = await archivedTermsFor(academicYear);
     const upcoming = nextTerm(archivedTerms);
     const yearComplete = Boolean(academicYear && upcoming === null);
-    const yearReady = Boolean(academicYear && term);
-    const byCode = new Map(stages.map((row) => [row.code, row]));
-    const topicsOpen = yearReady && isStageOpenOn(byCode.get(StageCode.TEACHER_ENTER_TOPICS) ?? { startDate: null, endDate: null });
-    const applicationsOpen =
-      yearReady && isStageOpenOn(byCode.get(StageCode.STUDENT_APPLY) ?? { startDate: null, endDate: null });
-    const selectOpen = yearReady && isStageOpenOn(byCode.get(StageCode.TEACHER_SELECT) ?? { startDate: null, endDate: null });
-    if (applicationsOpen) await maybeMailApplicationsOpen(academicYear, termLabel(term));
     const [pendingCount, acceptedCount] = await Promise.all([
       prisma.application.count({ where: { status: "pending" } }),
       prisma.application.count({ where: { status: "accepted" } }),
     ]);
-    const openBits = [
-      topicsOpen ? "professors may enter topics" : "",
-      applicationsOpen ? "groups may apply" : "",
-      selectOpen ? "professors may accept or reject" : "",
-    ].filter(Boolean);
-    let hint = "Set the academic year. Terms run Sem B, then Summer. Set start and end dates on each stage.";
     const missingQuotaNames = academicYear ? await quotaService.missingActiveAllocations(academicYear) : [];
     const quotasReady = yearReady && missingQuotaNames.length === 0;
-    if (yearComplete) {
-      hint = `${formatAcademicYear(academicYear)} is fully archived (Sem B and Summer). Set the next academic year to start Sem B.`;
-    } else if (yearReady && !quotasReady) {
-      hint = `${formatAcademicYear(academicYear)} ${termLabel(term)}. Allocate a group quota to every active professor on Supervision Quota before you can set stage dates. Missing: ${missingQuotaNames.join(", ")}.`;
-    } else if (yearReady && openBits.length) {
-      hint = `${formatAcademicYear(academicYear)} ${termLabel(term)}: ${openBits.join("; ")}.`;
-    } else if (yearReady) {
-      hint = `${formatAcademicYear(academicYear)} ${termLabel(term)}. No stage is open today. You can archive this term when you are finished.`;
-    }
-    return {
+    const enabledRound = stages.reduce((max, row) => Math.max(max, row.round), 0);
+    const currentStages = startedRound > 0 ? stages.filter((row) => row.round === startedRound) : [];
+    const pendingStages = stages.filter((row) => row.round === enabledRound);
+    const currentRoundOver = startedRound > 0 && isOver(currentStages);
+    const studentsPlaced = startedRound > 0 && (await allStudentsPlaced());
+    const nextRound = enabledRound + 1;
+    const canEnableNext =
+      yearReady &&
+      !studentsPlaced &&
+      ((enabledRound === 0 && startedRound === 0) ||
+        (enabledRound === startedRound && (startedRound === 0 || currentRoundOver)));
+    const canStartEnabled =
+      yearReady &&
+      !studentsPlaced &&
+      enabledRound === startedRound + 1 &&
+      datesReady(pendingStages, enabledRound) &&
+      (startedRound === 0 || currentRoundOver);
+    const finishedAllRounds = startedRound >= TOTAL_ROUNDS && currentRoundOver;
+    const snapshot: WindowSnapshot = {
       academicYear,
       term,
       termLabel: termLabel(term),
@@ -136,28 +347,68 @@ export const settingsService = {
       selectOpen,
       pendingCount,
       acceptedCount,
-      canArchive: yearReady && !topicsOpen && !applicationsOpen && !selectOpen,
+      canArchive: yearReady && startedRound === 0 && !topicsOpen && !applicationsOpen && !selectOpen,
       quotasReady,
       missingQuotaNames,
-      hint,
+      hint: roundHint({
+        yearReady,
+        yearComplete,
+        academicYear,
+        term,
+        quotasReady,
+        missingQuotaNames,
+        topicsOpen,
+        applicationsOpen,
+        selectOpen,
+        startedRound,
+        enabledRound,
+      }),
       stages: stages.map(publicStage),
+      enabledRound,
+      startedRound,
+      nextRound,
+      currentRoundOver,
+      canEnableNext,
+      canStartEnabled,
+      canStartAnotherRound: finishedAllRounds && !studentsPlaced,
+      canEndSession: (startedRound > 0 && currentRoundOver) || studentsPlaced,
+      allStudentsPlaced: studentsPlaced,
     };
+    windowsCache = { at: Date.now(), value: snapshot };
+    return snapshot;
   },
 
   async topicsOpen() {
-    return (await this.getWindows()).topicsOpen;
+    return (await stageFlags()).topicsOpen;
   },
 
   async applicationsOpen() {
-    return (await this.getWindows()).applicationsOpen;
+    return (await stageFlags()).applicationsOpen;
   },
 
   async selectOpen() {
-    return (await this.getWindows()).selectOpen;
+    return (await stageFlags()).selectOpen;
+  },
+
+  async maybeMailApplicationsOpen() {
+    const flags = await stageFlags();
+    if (!flags.applicationsOpen) return;
+    await maybeMailApplicationsOpen(flags.academicYear, termLabel(flags.term), flags.startedRound);
+  },
+
+  async bannerWindows() {
+    const flags = await stageFlags();
+    return {
+      academicYear: flags.academicYear,
+      termLabel: termLabel(flags.term),
+      yearReady: flags.yearReady,
+      topicsOpen: flags.topicsOpen,
+      applicationsOpen: flags.applicationsOpen,
+      selectOpen: flags.selectOpen,
+    };
   },
 
   async getStage(id: number) {
-    await ensureStages();
     const row = await prisma.stage.findUnique({ where: { id } });
     if (!row) throw new AppError(404, "Stage not found.", "NOT_FOUND");
     return publicStage(row);
@@ -178,13 +429,132 @@ export const settingsService = {
       throw new AppError(400, "The start date must be on or before the end date.", "BAD_DATES");
     }
     const description = data.description?.trim() || existing.description;
-    if (startDate || endDate) {
-      await quotaService.assertSessionQuotasReady();
-    }
     await prisma.stage.update({
       where: { id },
       data: { description, startDate, endDate },
     });
+    invalidateWindows();
+    return this.getWindows();
+  },
+
+  async enableRound(round: number) {
+    const windows = await this.getWindows();
+    if (!windows.yearReady) {
+      throw new AppError(400, "Set the academic year on Stage Management first.", "YEAR_REQUIRED");
+    }
+    if (round < 1) throw new AppError(400, "That round cannot be enabled", "INVALID_ROUND");
+    if (round !== windows.enabledRound + 1) {
+      throw new AppError(400, "Enable the previous round first", "ROUND_ORDER");
+    }
+    if (round > 1) {
+      if (windows.startedRound < round - 1) {
+        throw new AppError(400, "Start the previous round first", "ROUND_ORDER");
+      }
+      if (windows.allStudentsPlaced) {
+        throw new AppError(
+          400,
+          "Every student already has a project. End the session instead of enabling another round.",
+          "ALLOCATION_COMPLETE",
+        );
+      }
+      const previous = await catalogStages(round - 1);
+      if (!isOver(previous)) {
+        throw new AppError(400, "The current round is not over yet", "ROUND_NOT_OVER");
+      }
+    }
+    const fromDate =
+      round === 1
+        ? new Date()
+        : addDays(
+            (await catalogStages(round - 1)).reduce(
+              (latest, row) => (row.endDate && row.endDate > latest ? row.endDate : latest),
+              new Date(0),
+            ),
+            1,
+          );
+    await createRoundStages(round, fromDate);
+    logger.info("stages", "Round enabled (dates can now be edited; not started yet)", { round });
+    invalidateWindows();
+    return this.getWindows();
+  },
+
+  async startRound(round: number) {
+    const windows = await this.getWindows();
+    if (!windows.yearReady) {
+      throw new AppError(400, "Set the academic year on Stage Management first.", "YEAR_REQUIRED");
+    }
+    if (round < 1) throw new AppError(400, "That round cannot be started", "INVALID_ROUND");
+    if (round !== windows.startedRound + 1) {
+      throw new AppError(400, "Start the previous round first", "ROUND_ORDER");
+    }
+    const stages = await catalogStages(round);
+    if (!datesReady(stages, round)) {
+      throw new AppError(
+        400,
+        "Enable this round and set a start and end date for every stage before starting it",
+        "DATES_INCOMPLETE",
+      );
+    }
+    if (round > 1) {
+      if (windows.allStudentsPlaced) {
+        throw new AppError(
+          400,
+          "Every student already has a project. End the session instead of starting another round.",
+          "ALLOCATION_COMPLETE",
+        );
+      }
+      const previous = await catalogStages(round - 1);
+      if (!isOver(previous)) {
+        throw new AppError(400, "The current round is not over yet", "ROUND_NOT_OVER");
+      }
+    } else {
+      await quotaService.assertSessionQuotasReady();
+    }
+    await setStartedRound(round);
+    if (round > 1) await hideFilledTopics();
+    logger.info("stages", "Round started", { round });
+    invalidateWindows();
+    await this.maybeMailApplicationsOpen();
+    return this.getWindows();
+  },
+
+  async enableAnotherRound() {
+    const windows = await this.getWindows();
+    if (windows.startedRound < TOTAL_ROUNDS) {
+      throw new AppError(400, "Enable extra rounds after the first three rounds have ended", "ROUNDS_INCOMPLETE");
+    }
+    return this.enableRound(windows.enabledRound + 1);
+  },
+
+  async startAnotherRound() {
+    const windows = await this.getWindows();
+    if (windows.startedRound < TOTAL_ROUNDS) {
+      throw new AppError(400, "Start the first three rounds before adding another", "ROUNDS_INCOMPLETE");
+    }
+    return this.startRound(windows.startedRound + 1);
+  },
+
+  /** Clears the round schedule and resets group quotas for this semester session. */
+  async endSession() {
+    const windows = await this.getWindows();
+    if (windows.startedRound < 1) {
+      throw new AppError(400, "Start a round before ending the session", "ROUNDS_INCOMPLETE");
+    }
+    if (!windows.allStudentsPlaced && !windows.currentRoundOver) {
+      throw new AppError(
+        400,
+        "End Session is available after the current round has ended, or after every student has a project",
+        "ROUNDS_INCOMPLETE",
+      );
+    }
+    await clearStageSchedule();
+    if (windows.academicYear) await resetTermQuotas(windows.academicYear);
+    logger.info("stages", "Session ended; quotas reset to 0", {
+      lastRound: windows.startedRound,
+      year: windows.academicYear,
+      term: windows.term,
+    });
+    invalidateWindows();
     return this.getWindows();
   },
 
@@ -236,9 +606,9 @@ export const settingsService = {
       update: { value: term },
     });
     if (changing) {
-      await clearStageDates();
-      await prisma.setting.deleteMany({ where: { key: MAILED_APPLY_KEY } });
+      await clearStageSchedule();
     }
+    invalidateWindows();
     if (current.academicYear && current.academicYear !== year) {
       const teachers = await prisma.user.findMany({ where: { role: "teacher" }, select: { id: true } });
       const previous = await prisma.teacherQuota.findMany({ where: { academicYear: current.academicYear } });
@@ -260,17 +630,26 @@ export const settingsService = {
   },
 };
 
-async function maybeMailApplicationsOpen(academicYear: string, term: string) {
-  const mailed = await prisma.setting.findUnique({ where: { key: MAILED_APPLY_KEY } });
+async function maybeMailApplicationsOpen(academicYear: string, term: string, round: number) {
+  const key = `${MAILED_APPLY_KEY}.${round || 1}`;
+  const mailed = await prisma.setting.findUnique({ where: { key } });
   if (mailed?.value === "true") return;
   await prisma.setting.upsert({
-    where: { key: MAILED_APPLY_KEY },
-    create: { key: MAILED_APPLY_KEY, value: "true" },
+    where: { key },
+    create: { key, value: "true" },
     update: { value: "true" },
   });
-  const students = await prisma.user.findMany({ where: { role: "student" } });
+  const placed = await prisma.application.findMany({
+    where: { status: "accepted" },
+    include: { group: { include: { members: true } } },
+  });
+  const placedIds = [...new Set(placed.flatMap((row) => row.group.members.map((member) => member.userId)))];
+  const students = await prisma.user.findMany({
+    where: placedIds.length ? { role: "student", id: { notIn: placedIds } } : { role: "student" },
+    select: { eid: true, email: true, firstName: true, lastName: true, studentId: true },
+  });
   for (const student of students) {
-    await notifyUser(TemplateName.applicationsWindowOpen, student, {
+    notifyUser(TemplateName.applicationsWindowOpen, student, {
       term,
       academic_year: academicYear,
     });

@@ -9,10 +9,13 @@ import type { SessionUser } from "../types/session.js";
 import { parseCsv } from "../utils/csv.js";
 import { AppError } from "../utils/errors.js";
 import { teacherDisplayName } from "../utils/names.js";
+import { wasRejectedFromTopic } from "../utils/quota.js";
 import { quotaService } from "./quotaService.js";
 import { settingsService } from "./settingsService.js";
 
-const include = { owner: true } as const;
+const include = {
+  owner: { select: { id: true, eid: true, firstName: true, lastName: true, department: true } },
+} as const;
 
 type TopicRow = Prisma.TopicGetPayload<{ include: typeof include }>;
 
@@ -62,6 +65,24 @@ async function requireCollectionOpen() {
 
 export const topicService = {
   async get(actor: { id: number; role: string }, topicId: number) {
+    if (actor.role === "student") {
+      if (!(await settingsService.applicationsOpen())) {
+        throw new AppError(404, "Topic not found.", "NOT_FOUND");
+      }
+      const membership = await prisma.groupMember.findUnique({ where: { userId: actor.id } });
+      const studentIds = membership
+        ? (
+            await prisma.groupMember.findMany({
+              where: { groupId: membership.groupId },
+              select: { userId: true },
+            })
+          ).map((row) => row.userId)
+        : [actor.id];
+      const visible = await this.list({ visibleOnly: true, studentIds });
+      const topic = visible.find((row) => row.id === topicId);
+      if (!topic) throw new AppError(404, "Topic not found.", "NOT_FOUND");
+      return topic;
+    }
     const existing = await prisma.topic.findFirst({
       where: actor.role === "staff" ? { id: topicId } : { id: topicId, ownerId: actor.id },
       include,
@@ -71,7 +92,7 @@ export const topicService = {
     return shape(existing, counts.get(existing.id) ?? { accepted: 0, pending: 0 });
   },
 
-  async list(filter: { ownerId?: number; visibleOnly?: boolean }) {
+  async list(filter: { ownerId?: number; visibleOnly?: boolean; studentIds?: number[] }) {
     const where: Prisma.TopicWhereInput = {};
     if (filter.ownerId) where.ownerId = filter.ownerId;
     if (filter.visibleOnly) {
@@ -81,7 +102,16 @@ export const topicService = {
     }
     const rows = await prisma.topic.findMany({ where, include, orderBy: { createdAt: "desc" } });
     const counts = await countsFor(rows.map((row) => row.id));
-    return rows.map((row) => shape(row, counts.get(row.id) ?? { accepted: 0, pending: 0 }));
+    const shaped = rows.map((row) => shape(row, counts.get(row.id) ?? { accepted: 0, pending: 0 }));
+    if (!filter.visibleOnly) return shaped;
+    const studentIds = filter.studentIds ?? [];
+    const visible = [];
+    for (const topic of shaped) {
+      if (topic.spotsLeft < 1) continue;
+      if (studentIds.length && (await wasRejectedFromTopic(topic.id, studentIds))) continue;
+      visible.push(topic);
+    }
+    return visible;
   },
 
   async create(
@@ -190,6 +220,28 @@ export const topicService = {
     await prisma.application.deleteMany({ where: { topicId } });
     await prisma.topic.delete({ where: { id: topicId } });
     return { deleted: 1 };
+  },
+
+  async removeMany(actor: { id: number; role: string }, ids: number[]) {
+    const unique = [...new Set(ids.filter((id) => Number.isFinite(id)))];
+    if (unique.length === 0) return { deleted: 0 };
+    const where = actor.role === "staff" ? { id: { in: unique } } : { id: { in: unique }, ownerId: actor.id };
+    const rows = await prisma.topic.findMany({ where, select: { id: true } });
+    const topicIds = rows.map((row) => row.id);
+    if (topicIds.length === 0) return { deleted: 0 };
+    const blocked = await prisma.application.findFirst({
+      where: { topicId: { in: topicIds }, status: "accepted" },
+    });
+    if (blocked) {
+      throw new AppError(
+        400,
+        "A group is already accepted on one of these topics. They cannot be removed.",
+        "TOPIC_IN_USE",
+      );
+    }
+    await prisma.application.deleteMany({ where: { topicId: { in: topicIds } } });
+    const result = await prisma.topic.deleteMany({ where: { id: { in: topicIds } } });
+    return { deleted: result.count };
   },
 
   async setVisibility(ids: number[], visible: boolean) {

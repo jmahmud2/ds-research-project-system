@@ -115,7 +115,7 @@ export const emailService = {
     let resent = 0;
     for (const log of logs) {
       const user = log.studentEid ? await prisma.user.findUnique({ where: { eid: log.studentEid } }) : null;
-      await sendTemplatedMail({
+      void sendTemplatedMail({
         templateName: log.template,
         to: log.toEmail,
         studentEid: log.studentEid ?? undefined,

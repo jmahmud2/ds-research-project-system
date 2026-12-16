@@ -145,9 +145,7 @@ export default function StaffTopicsPage() {
           onClick={() =>
             withSelected(async (ids) => {
               if (!confirm(`Delete ${ids.length} topic(s)?`)) return;
-              for (const id of ids) {
-                await api(`/api/topics/${id}`, { method: "DELETE" });
-              }
+              await api("/api/topics/delete", { method: "POST", body: JSON.stringify({ ids }) });
             })
           }
         >

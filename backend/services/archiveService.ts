@@ -1,8 +1,8 @@
 /**
  * One academic-year archive (Capstone-style). Sem B and Summer rows share that year.
  * Archiving Sem B opens Summer. Archiving Summer clears the live year.
- * Topics stay. Groups and applications are removed. Every professor’s allocated
- * group quota for the year is set to 0 so staff re-allocate before the next term.
+ * Topics stay. Groups and applications are removed. Quotas are already 0 after End Session;
+ * this archive also zeros allocated quota if the session was never started.
  */
 import type { Term } from "@prisma/client";
 import { prisma } from "../database/index.js";
@@ -16,6 +16,7 @@ import { settingsService } from "./settingsService.js";
 
 const YEAR_KEY = "cycle.academicYear";
 const TERM_KEY = "cycle.term";
+const STARTED_KEY = "cycle.startedRound";
 const MAILED_APPLY_KEY = "mailed.applications";
 const MAILED_RESULTS_KEY = "mailed.selectResults";
 
@@ -350,8 +351,16 @@ export const archiveService = {
       // Capstone Add Academic Year: every student account leaves User Management.
       // Sem B leftover students are not kept; staff upload the Summer cohort afterwards.
       await tx.user.deleteMany({ where: { role: "student" } });
-      await tx.stage.updateMany({ data: { startDate: null, endDate: null } });
-      await tx.setting.deleteMany({ where: { key: { in: [MAILED_APPLY_KEY, MAILED_RESULTS_KEY] } } });
+      await tx.stage.deleteMany();
+      await tx.setting.deleteMany({
+        where: {
+          OR: [
+            { key: STARTED_KEY },
+            { key: { startsWith: MAILED_APPLY_KEY } },
+            { key: { startsWith: MAILED_RESULTS_KEY } },
+          ],
+        },
+      });
       if (term === "SUMMER") {
         await tx.setting.deleteMany({ where: { key: { in: [YEAR_KEY, TERM_KEY] } } });
       } else {
@@ -369,6 +378,7 @@ export const archiveService = {
       });
       return { academicYear, recordCount: snapshot.length };
     });
+    settingsService.invalidate();
     const parts = await yearParts(result.academicYear);
     return publicYear(parts, term === "SUMMER" ? "" : academicYear);
   },
@@ -457,6 +467,7 @@ export const archiveService = {
       throw new AppError(400, "There is no stored archive for that year yet.", "NOTHING_TO_DELETE");
     }
     await prisma.archive.deleteMany({ where: { academicYear: year.academicYear } });
+    settingsService.invalidate();
     logger.info("archive", "Academic year archive deleted", { academicYear: year.academicYear, wasCurrent: year.isCurrent });
     return { deleted: 1 };
   },

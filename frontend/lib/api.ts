@@ -19,15 +19,21 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (options.body && !(options.body instanceof FormData) && !(options.body instanceof Blob)) {
+type ApiOptions = RequestInit & { timeoutMs?: number | false };
+
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const { timeoutMs, ...init } = options;
+  const headers = new Headers(init.headers);
+  if (init.body && !(init.body instanceof FormData) && !(init.body instanceof Blob)) {
     headers.set("Content-Type", "application/json");
   }
+  const ms = timeoutMs === false ? 0 : (timeoutMs ?? 20_000);
+  const signal = init.signal ?? (ms > 0 ? AbortSignal.timeout(ms) : undefined);
   const res = await fetch(`${apiBase()}${path}`, {
-    ...options,
+    ...init,
     headers,
     credentials: "include",
+    signal,
   });
   if (res.status === 204) return undefined as T;
   const contentType = res.headers.get("content-type") ?? "";
@@ -43,7 +49,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 export async function download(path: string, filename: string) {
-  const blob = await api<Blob>(path);
+  const blob = await api<Blob>(path, { timeoutMs: false });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

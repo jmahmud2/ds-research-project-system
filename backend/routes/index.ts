@@ -44,8 +44,9 @@ apiRouter.get("/topics", requireAuth, requireRole("staff", "teacher", "student")
 apiRouter.get("/topics/window", requireAuth, requireRole("teacher"), asyncHandler(topicController.addWindow));
 apiRouter.get("/topics/export", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.exportTopics));
 apiRouter.post("/topics/visibility", requireAuth, requireRole("staff"), asyncHandler(topicController.setVisibility));
+apiRouter.post("/topics/delete", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.removeMany));
 apiRouter.post("/topics/import", requireAuth, requireRole("staff"), asyncHandler(topicController.importTopics));
-apiRouter.get("/topics/:id", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.get));
+apiRouter.get("/topics/:id", requireAuth, requireRole("staff", "teacher", "student"), asyncHandler(topicController.get));
 apiRouter.post("/topics", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.create));
 apiRouter.patch("/topics/:id", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.update));
 apiRouter.delete("/topics/:id", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.remove));
@@ -141,6 +142,11 @@ apiRouter.put("/quotas", requireAuth, requireRole("staff"), asyncHandler(quotaCo
 
 apiRouter.get("/settings/windows", requireAuth, requireRole("staff"), asyncHandler(windowController.get));
 apiRouter.put("/settings/term", requireAuth, requireRole("staff"), asyncHandler(windowController.setTerm));
+apiRouter.post("/stages/enable-round", requireAuth, requireRole("staff"), asyncHandler(windowController.enableRound));
+apiRouter.post("/stages/start-round", requireAuth, requireRole("staff"), asyncHandler(windowController.startRound));
+apiRouter.post("/stages/enable-another-round", requireAuth, requireRole("staff"), asyncHandler(windowController.enableAnotherRound));
+apiRouter.post("/stages/start-another-round", requireAuth, requireRole("staff"), asyncHandler(windowController.startAnotherRound));
+apiRouter.post("/stages/end-session", requireAuth, requireRole("staff"), asyncHandler(windowController.endSession));
 apiRouter.get("/stages/:id", requireAuth, requireRole("staff"), asyncHandler(windowController.getStage));
 apiRouter.patch("/stages/:id", requireAuth, requireRole("staff"), asyncHandler(windowController.updateStage));
 apiRouter.get("/archives", requireAuth, requireRole("staff"), asyncHandler(archiveController.list));

@@ -33,7 +33,7 @@ function sessionFields(user: {
 }
 
 async function banner(role?: Role, userId?: number) {
-  const windows = await settingsService.getWindows();
+  const windows = await settingsService.bannerWindows();
   if (role === "student" && userId) {
     const placed = await prisma.application.findFirst({
       where: { status: "accepted", group: { members: { some: { userId } } } },

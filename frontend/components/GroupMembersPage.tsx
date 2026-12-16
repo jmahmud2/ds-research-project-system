@@ -54,6 +54,10 @@ export function GroupMembersPage({
             <dd className="mt-1 text-lg font-semibold leading-snug">{app.topic.title}</dd>
           </div>
           <div>
+            <dt className="text-sm font-semibold text-slate-500 dark:text-slate-300">Description</dt>
+            <dd className="mt-1 whitespace-pre-wrap leading-relaxed">{app.topic.description?.trim() || "—"}</dd>
+          </div>
+          <div>
             <dt className="text-sm font-semibold text-slate-500 dark:text-slate-300">Supervisor</dt>
             <dd className="mt-1 text-lg font-medium">{app.topic.owner.name}</dd>
           </div>

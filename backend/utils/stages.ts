@@ -1,5 +1,7 @@
-/** Catalogue stages for one term. Open/closed is by calendar day in local time, like Capstone. */
+/** Catalogue stages per allocation round, like Capstone. Open/closed is by calendar day in local time. */
 import { AppError } from "./errors.js";
+
+export const TOTAL_ROUNDS = 3;
 
 export const StageCode = {
   TEACHER_ENTER_TOPICS: "teacher_enter_topics",
@@ -12,6 +14,18 @@ export const STAGE_TEMPLATES = [
   { code: StageCode.STUDENT_APPLY, description: "Students form groups and apply to a topic", sortOrder: 2 },
   { code: StageCode.TEACHER_SELECT, description: "Professors accept or reject groups", sortOrder: 3 },
 ] as const;
+
+export const CATALOG_STAGE_CODES = STAGE_TEMPLATES.map((item) => item.code);
+
+/** Round 1 includes topic entry. Later rounds are apply + select only. */
+export function stagesForRound(round: number) {
+  if (round <= 1) return [...STAGE_TEMPLATES];
+  return STAGE_TEMPLATES.filter((item) => item.code !== StageCode.TEACHER_ENTER_TOPICS);
+}
+
+export function catalogCodesForRound(round: number) {
+  return stagesForRound(round).map((item) => item.code);
+}
 
 function localYmd(date: Date) {
   return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
@@ -28,6 +42,10 @@ export function isStageOpenOn(stage: { startDate: Date | null; endDate: Date | n
 export function isStageEnded(stage: { endDate: Date | null }, now = new Date()) {
   if (!stage.endDate) return false;
   return localYmd(now) > localYmd(stage.endDate);
+}
+
+export function isStageDateOver(endDate: Date, now = new Date()) {
+  return localYmd(now) > localYmd(endDate);
 }
 
 export function parseDateInput(value: string, boundary: "start" | "end") {

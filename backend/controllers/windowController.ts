@@ -28,3 +28,25 @@ export async function updateStage(req: Request, res: Response) {
     .parse(req.body);
   res.json(await settingsService.updateStage(Number(req.params.id), input));
 }
+
+export async function enableRound(req: Request, res: Response) {
+  const input = z.object({ round: z.coerce.number().int() }).parse(req.body);
+  res.json(await settingsService.enableRound(input.round));
+}
+
+export async function startRound(req: Request, res: Response) {
+  const input = z.object({ round: z.coerce.number().int() }).parse(req.body);
+  res.json(await settingsService.startRound(input.round));
+}
+
+export async function enableAnotherRound(_req: Request, res: Response) {
+  res.json(await settingsService.enableAnotherRound());
+}
+
+export async function startAnotherRound(_req: Request, res: Response) {
+  res.json(await settingsService.startAnotherRound());
+}
+
+export async function endSession(_req: Request, res: Response) {
+  res.json(await settingsService.endSession());
+}

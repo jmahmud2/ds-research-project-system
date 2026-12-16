@@ -4,6 +4,7 @@
  */
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { prisma } from "../database/index.js";
 import { quotaService } from "../services/quotaService.js";
 import { settingsService } from "../services/settingsService.js";
 import { topicService } from "../services/topicService.js";
@@ -49,7 +50,17 @@ export async function list(req: Request, res: Response) {
     return;
   }
   const applicationsOpen = await settingsService.applicationsOpen();
-  const topics = applicationsOpen ? await topicService.list({ visibleOnly: true }) : [];
+  const membership = await prisma.groupMember.findUnique({ where: { userId: actor.id } });
+  const studentIds = membership ? [actor.id] : [actor.id];
+  const group = membership
+    ? await prisma.groupMember.findMany({ where: { groupId: membership.groupId }, select: { userId: true } })
+    : [];
+  const topics = applicationsOpen
+    ? await topicService.list({
+        visibleOnly: true,
+        studentIds: group.length ? group.map((row) => row.userId) : studentIds,
+      })
+    : [];
   res.json({ topics, applicationsOpen });
 }
 
@@ -65,6 +76,11 @@ export async function update(req: Request, res: Response) {
 
 export async function remove(req: Request, res: Response) {
   res.json(await topicService.remove(sessionActor(req), Number(req.params.id)));
+}
+
+export async function removeMany(req: Request, res: Response) {
+  const input = z.object({ ids: z.array(z.coerce.number().int()) }).parse(req.body);
+  res.json(await topicService.removeMany(sessionActor(req), input.ids));
 }
 
 export async function setVisibility(req: Request, res: Response) {
