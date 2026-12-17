@@ -3,6 +3,7 @@
 /** Change password: New + Re-type only. No complexity rule. */
 import Link from "next/link";
 import { useState } from "react";
+import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { Button, Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -62,8 +63,8 @@ export default function ChangePasswordPage() {
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
         </label>
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+        {error ? <StatusNote tone="err">{error}</StatusNote> : null}
+        {message ? <StatusNote tone="ok">{message}</StatusNote> : null}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={busy}>
             Submit

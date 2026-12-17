@@ -22,6 +22,7 @@ type RecordRow = {
   id: number;
   termLabel: string;
   groupName: string;
+  groupNumber: string | null;
   course: string;
   programme: string;
   topicTitle: string;
@@ -41,6 +42,7 @@ type Row = {
   programme: string;
   course: string;
   groupName: string;
+  groupNumber: string;
   supervisor: string;
   term: string;
 };
@@ -77,6 +79,7 @@ export default function AcademicYearProjectsPage() {
         programme: row.programme,
         course: row.course,
         groupName: row.groupName,
+        groupNumber: row.groupNumber ?? "",
         supervisor: row.supervisorName,
         term: row.termLabel,
       })),
@@ -114,6 +117,7 @@ export default function AcademicYearProjectsPage() {
     { key: "course", header: "Course" },
     { key: "term", header: "Term" },
     { key: "groupName", header: "Group Name" },
+    { key: "groupNumber", header: "Group Number" },
     { key: "supervisor", header: "Project Supervisor" },
   ];
 
@@ -169,7 +173,7 @@ export default function AcademicYearProjectsPage() {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td className="px-3 py-8 text-center text-slate-500" colSpan={9}>
+                <td className="px-3 py-8 text-center text-slate-500" colSpan={10}>
                   No data available in table
                 </td>
               </tr>
@@ -184,6 +188,7 @@ export default function AcademicYearProjectsPage() {
                   <td className="break-words px-3 py-3">{row.course}</td>
                   <td className="px-3 py-3">{row.term}</td>
                   <td className="break-words px-3 py-3">{row.groupName}</td>
+                  <td className="break-words px-3 py-3">{row.groupNumber}</td>
                   <td className="break-words px-3 py-3">{row.supervisor}</td>
                 </tr>
               ))

@@ -1,10 +1,12 @@
 "use client";
 
-/** Bulk user import. Duplicate EIDs are reported per row and skipped. */
-import { useRef, useState } from "react";
+/** Bulk user import. Duplicate EIDs are reported per row and skipped. Successful imports return to User Management. */
+import { useState } from "react";
+import { FileDropZone, StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
+import { withBasePath } from "@/lib/basePath";
 
 const SAMPLE_CSV = `eid,studentid,givennames,surname,email,role,password,programme,course
 wklam2,50000021,Wai Keung,LAM,wklam2-c@my.cityu.edu.hk,student,,MSDS,DSC6002
@@ -14,9 +16,7 @@ kyma6,50000024,Ka Yan,MA,kyma6-c@my.cityu.edu.hk,student,,MSDS,DSC6002
 `;
 
 export default function UploadUsersPage() {
-  const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [rowErrors, setRowErrors] = useState<string[]>([]);
@@ -32,11 +32,6 @@ export default function UploadUsersPage() {
     setMessage("");
     setRowErrors([]);
     setFile(next);
-    if (next && inputRef.current) {
-      const transfer = new DataTransfer();
-      transfer.items.add(next);
-      inputRef.current.files = transfer.files;
-    }
   }
 
   async function upload() {
@@ -52,15 +47,12 @@ export default function UploadUsersPage() {
       body.set("file", file);
       const result = await api<{ created: number; errors?: string[]; failed?: { eid: string; reason: string }[] }>(
         "/api/users/import",
-        { method: "POST", body },
+        { method: "POST", body, timeoutMs: false },
       );
       const failed = result.failed?.length ?? result.errors?.length ?? 0;
       const created = typeof result.created === "number" ? result.created : 0;
-      setMessage(`${created} user(s) imported.${failed ? ` ${failed} row(s) failed.` : ""}`);
-      if (result.errors?.length) setRowErrors(result.errors);
-      else if (result.failed?.length) setRowErrors(result.failed.map((row) => `${row.eid}: ${row.reason}`));
-      setFile(null);
-      if (inputRef.current) inputRef.current.value = "";
+      window.location.assign(withBasePath(`/staff/users?added=${created}&failed=${failed}`));
+      return;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -86,45 +78,32 @@ export default function UploadUsersPage() {
         Import students from a CSV file. Columns: EID, Student ID, Given names, Surname, email, role, programme, course.
         Programme must match Programme Management. Course must match Course Management (DSC6002 or DSC6022). Leave
         password unused. The default is the Student ID for students and the EID for staff and professors. Each new
-        account is emailed login details automatically.
+        account is emailed login details automatically. After a successful import you return to User Management.
       </p>
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          assignFile(e.dataTransfer.files[0] ?? null);
-        }}
-        className={`flex min-h-[108px] items-center justify-center rounded-md border-2 border-dashed px-4 py-8 text-sm text-slate-600 ${
-          dragging ? "border-[#0e7490] bg-teal-50" : "border-slate-300"
-        }`}
-      >
-        <span className="mr-2">Drop your CSV file here OR</span>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".csv,text/csv"
-          className="hidden"
-          onChange={(e) => assignFile(e.target.files?.[0] ?? null)}
-        />
-        <Button type="button" onClick={() => inputRef.current?.click()}>
-          Choose File
+      <FileDropZone file={file} onFile={assignFile} busy={busy} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button disabled={busy || !file} onClick={() => void upload()}>
+          {busy ? "Uploading…" : "Upload"}
         </Button>
-        <span className="ml-2 text-slate-500">{file ? file.name : "No file chosen"}</span>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => window.location.assign(withBasePath("/staff/users"))}
+        >
+          Cancel
+        </Button>
       </div>
-      <Button className="mt-4" disabled={busy} onClick={() => void upload()}>
-        Upload
-      </Button>
       <div className="mt-4">
         <button type="button" className="text-sm text-[#0e7490] hover:underline" onClick={downloadSample}>
           Download Sample CSV
         </button>
       </div>
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <div className="mt-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
       {rowErrors.length > 0 ? (
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-red-600">
           {rowErrors.map((item) => (
@@ -132,7 +111,11 @@ export default function UploadUsersPage() {
           ))}
         </ul>
       ) : null}
-      {message ? <p className="mt-3 text-sm text-emerald-700">{message}</p> : null}
+      {message ? (
+        <div className="mt-3">
+          <StatusNote tone="ok">{message}</StatusNote>
+        </div>
+      ) : null}
     </div>
   );
 }

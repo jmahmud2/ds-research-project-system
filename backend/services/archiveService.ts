@@ -59,6 +59,7 @@ function publicRecord(row: {
   id: number;
   term: Term;
   groupName: string;
+  groupNumber: string | null;
   course: string;
   programme: string;
   topicTitle: string;
@@ -78,6 +79,7 @@ function publicRecord(row: {
     term: row.term,
     termLabel: termLabel(row.term),
     groupName: row.groupName,
+    groupNumber: row.groupNumber,
     course: row.course,
     programme: row.programme,
     topicTitle: row.topicTitle,
@@ -138,6 +140,7 @@ async function liveAcceptedRecords(term: Term | null) {
         id: -(row.id * 1000 + index + 1),
         term: code,
         groupName: row.group.name,
+        groupNumber: row.group.groupNumber,
         course: row.group.course,
         programme: row.group.programme,
         topicTitle: row.topic.title,
@@ -256,6 +259,7 @@ export const archiveService = {
         "Course",
         "Term",
         "Group Name",
+        "Group Number",
         "Project Supervisor",
       ],
       rows: records.map((row) => [
@@ -268,6 +272,7 @@ export const archiveService = {
         row.course,
         row.termLabel,
         row.groupName,
+        row.groupNumber ?? "",
         row.supervisorName,
       ]),
     };
@@ -322,6 +327,7 @@ export const archiveService = {
           archiveId: archive.id,
           term,
           groupName: row.group.name,
+          groupNumber: row.group.groupNumber,
           course: row.group.course,
           programme: row.group.programme,
           topicTitle: row.topic.title,
@@ -438,6 +444,7 @@ export const archiveService = {
           archiveId: termArchive.id,
           term,
           groupName: (cells[idx("groupname")] ?? "").trim(),
+          groupNumber: (cells[idx("groupnumber")] ?? "").trim() || null,
           course: (cells[idx("course")] ?? "").trim(),
           programme: (cells[idx("programme")] ?? "").trim(),
           topicTitle: title,

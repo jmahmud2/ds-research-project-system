@@ -185,6 +185,7 @@ export const userService = {
     password?: string | null;
     programme?: string | null;
     course?: string | null;
+    sendMail?: boolean;
   }) {
     const eid = input.eid.trim();
     if (!eid) throw new AppError(400, "EID is required.", "EID_REQUIRED");
@@ -210,7 +211,11 @@ export const userService = {
         passwordHash: await hashPassword(password),
       },
     });
-    await sendAccountMail(user, password);
+    if (input.sendMail === false) {
+      void sendAccountMail(user, password);
+    } else {
+      await sendAccountMail(user, password);
+    }
     return publicUser(user);
   },
 
@@ -244,6 +249,7 @@ export const userService = {
             password: row.password,
             programme: role === "student" ? row.programme : null,
             course: role === "student" ? row.course : null,
+            sendMail: false,
           }),
         );
       } catch (error) {

@@ -48,6 +48,10 @@ export default function AcceptedGroupsPage() {
           button.
         </li>
         <li>
+          <span className="font-medium">Group Number:</span> Type the official number for a group, then leave the
+          box (or press Enter) to save. Numbers must be unique on that course.
+        </li>
+        <li>
           <span className="font-medium">View Unassigned Students:</span> Review students without an accepted group.
           Staff can notify them or record a leftover placement.
         </li>
@@ -117,6 +121,11 @@ export default function AcceptedGroupsPage() {
         membersHref={(row) => `/staff/accepted/${row.id}/members`}
         selected={selected}
         onSelectedChange={setSelected}
+        onGroupNumberSaved={(groupId, groupNumber) =>
+          setRows((current) =>
+            current.map((row) => (row.group.id === groupId ? { ...row, group: { ...row.group, groupNumber } } : row)),
+          )
+        }
       />
     </div>
   );

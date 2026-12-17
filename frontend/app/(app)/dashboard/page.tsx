@@ -14,7 +14,7 @@ const STAFF = [
   ["Supervision Quota", "Allocate how many groups each professor may supervise this term (reset to 0 when the session ends), and mark professors Active or Inactive.", "Go to Supervision Quota", "/staff/quotas"],
   ["Topic Management", "Add, upload, show, or hide faculty topics for the current term.", "Go to Topic Management", "/staff/topics"],
   ["Applications", "Every group application this term.", "Go to Applications", "/staff/applications"],
-  ["Accepted Groups", "Groups a supervisor accepted. Email results, download the list, and place leftover students.", "Go to Accepted Groups", "/staff/accepted"],
+  ["Accepted Groups", "Groups a supervisor accepted. Enter official group numbers, email results, download the list, and place leftover students.", "Go to Accepted Groups", "/staff/accepted"],
   ["Academic Year", "View archived student projects by academic year. Sem B and Summer share one year. Upload a previous year if needed.", "Go to Academic Year", "/staff/archives"],
   ["User Manual Management", "Upload, preview, or replace the Staff, Professor, and Student PDF manuals.", "Go to User Manual Management", "/staff/manuals"],
   ["Email Templates", "Edit the subject and body of the stock emails.", "Go to Email Templates", "/staff/templates"],
@@ -31,7 +31,7 @@ const TEACHER = [
 const STUDENT = [
   ["My Group", "The leader enters every member’s EID, SID, surname, given names, and email. Members then accept the invitation. DSC6002 is exactly 5. DSC6022 is 4 or 5.", "Go to My Group", "/student/group"],
   ["Invitations", "Accept or decline invitations to join a group.", "Go to Invitations", "/student/invites"],
-  ["Topics", "Browse visible topics (title, supervisor, group size, vacancy). Select a row to read the description and apply.", "Go to Topics", "/student/topics"],
+  ["Topics", "Browse visible topics (title, supervisor, remaining vacancy). Select a row to read the description and apply.", "Go to Topics", "/student/topics"],
   ["Apply", "The leader chooses one topic this round, reads the description, then applies. Unaccepted groups wait for the next round.", "Go to Apply", "/student/apply"],
   ["My Applications", "See the group’s applications. The leader can withdraw a waiting one.", "Go to My Applications", "/student/applications"],
 ];

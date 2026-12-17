@@ -1,0 +1,18 @@
+[Unit]
+Description=DS Research Project API
+After=network.target mysql.service
+Requires=mysql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ds-research/backend
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/ds-research/backend/.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=on-failure
+RestartSec=5
+User=REPLACE_LINUX_USER
+Group=REPLACE_LINUX_USER
+
+[Install]
+WantedBy=multi-user.target

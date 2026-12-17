@@ -150,16 +150,19 @@ model Topic {
 
 /// Leader-led project group for one course. A student is in at most one live group.
 model ProjectGroup {
-  id           Int           @id @default(autoincrement())
-  name         String        @db.VarChar(128)
-  leaderId     Int
-  course       String        @db.VarChar(32)
-  programme    String        @db.VarChar(64)
-  createdAt    DateTime      @default(now())
+  id          Int     @id @default(autoincrement())
+  name        String  @db.VarChar(128)
+  /// Official number assigned by staff (unique per course). Empty until staff enter it.
+  groupNumber String? @db.VarChar(32)
+  leaderId    Int
+  course      String  @db.VarChar(32)
+  programme   String  @db.VarChar(64)
+  createdAt   DateTime @default(now())
   leader       User          @relation("GroupLeader", fields: [leaderId], references: [id], onDelete: Restrict)
   members      GroupMember[]
   applications Application[]
 
+  @@unique([course, groupNumber])
   @@index([leaderId])
   @@index([course])
 }
@@ -259,6 +262,8 @@ model ArchiveRecord {
   archiveId        Int
   term             Term      @default(SEM_B)
   groupName        String    @db.VarChar(128)
+  /// Official group number at archive time. Empty if staff had not assigned one.
+  groupNumber      String?   @db.VarChar(32)
   course           String    @db.VarChar(32)
   programme        String    @db.VarChar(64)
   topicTitle       String    @db.VarChar(255)

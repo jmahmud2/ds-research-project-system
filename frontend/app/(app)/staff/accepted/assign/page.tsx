@@ -78,7 +78,7 @@ export default function AssignLeftoverPage() {
               groups.length
                 ? groups.map((group) => ({
                     value: String(group.id),
-                    label: `${group.name} (${group.programme} · ${group.course})`,
+                    label: `${group.groupNumber ? `${group.groupNumber} · ` : ""}${group.name} (${group.programme} · ${group.course})`,
                   }))
                 : [{ value: "", label: "No group waiting" }]
             }

@@ -3,6 +3,7 @@
 /** Group members drill-down, same layout as Capstone: header card then a Name / EID / SID / Email / Role table. */
 
 import { useEffect, useState } from "react";
+import { GroupNumberField } from "@/components/GroupNumberField";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { api } from "@/lib/api";
@@ -12,10 +13,12 @@ export function GroupMembersPage({
   id,
   backHref,
   backLabel,
+  canEditGroupNumber = false,
 }: {
   id: string;
   backHref: string;
   backLabel: string;
+  canEditGroupNumber?: boolean;
 }) {
   const [app, setApp] = useState<Application | null>(null);
   const [error, setError] = useState("");
@@ -37,6 +40,24 @@ export function GroupMembersPage({
       <h1 className="text-2xl font-semibold">Group Members</h1>
       {app ? (
         <dl className="mt-4 space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-base text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
+          <div>
+            <dt className="text-sm font-semibold text-slate-500 dark:text-slate-300">Group number</dt>
+            <dd className="mt-1 text-lg font-semibold leading-snug">
+              {canEditGroupNumber ? (
+                <GroupNumberField
+                  groupId={app.group.id}
+                  value={app.group.groupNumber}
+                  onSaved={(groupNumber) =>
+                    setApp((current) =>
+                      current ? { ...current, group: { ...current.group, groupNumber } } : current,
+                    )
+                  }
+                />
+              ) : (
+                app.group.groupNumber || "—"
+              )}
+            </dd>
+          </div>
           <div>
             <dt className="text-sm font-semibold text-slate-500 dark:text-slate-300">Group name</dt>
             <dd className="mt-1 text-lg font-semibold leading-snug">{app.group.name}</dd>

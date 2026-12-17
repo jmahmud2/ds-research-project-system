@@ -2,6 +2,7 @@
 
 /** Student group. The leader types EID, SID, surname, given names, and email for every member, including themselves. */
 import { useEffect, useState } from "react";
+import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { Button, Input, Select } from "@/components/ui";
@@ -101,12 +102,24 @@ export default function MyGroupPage() {
       <PageCrumb items={["My Group"]} />
       <h1 className="text-2xl font-semibold">My Group</h1>
       <p className="mb-4 mt-1 text-sm text-slate-600">{sizeHint(course)}</p>
-      {message ? <p className="mb-3 text-sm text-emerald-700">{message}</p> : null}
-      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+      {message ? (
+        <div className="mb-3">
+          <StatusNote tone="ok">{message}</StatusNote>
+        </div>
+      ) : null}
+      {error ? (
+        <div className="mb-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
 
       {group ? (
         <>
           <dl className="mb-4 grid gap-2 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-semibold text-slate-500">Group number</dt>
+              <dd className="text-lg">{group.groupNumber || "—"}</dd>
+            </div>
             <div>
               <dt className="text-sm font-semibold text-slate-500">Group name</dt>
               <dd className="text-lg">{group.name}</dd>
@@ -235,7 +248,7 @@ export default function MyGroupPage() {
             </section>
           ))}
           <Button type="submit" disabled={busy || !course} className="bg-[#22c55e] hover:bg-[#16a34a]">
-            Create Group
+            {busy ? "Creating…" : "Create Group"}
           </Button>
         </form>
       )}

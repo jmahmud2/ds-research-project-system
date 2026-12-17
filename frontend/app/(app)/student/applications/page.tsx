@@ -3,6 +3,7 @@
 /** Capstone My Projects layout: title only, supervisor, group, status, members — description is not in the title column. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { Button } from "@/components/ui";
@@ -17,6 +18,7 @@ export default function MyApplicationsPage() {
   const [rows, setRows] = useState<Application[]>([]);
   const me = useSession();
   const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   async function load() {
     const data = await api<{ applications: Application[] }>("/api/applications/mine");
@@ -35,7 +37,11 @@ export default function MyApplicationsPage() {
         Each entry includes the project title and the names of corresponding team members. The leader can withdraw a
         waiting application in the same round. If it is rejected, wait for the next round.
       </p>
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <div className="mt-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
       <div className="mt-4">
         <ScrollTable>
           <table className={tableClass}>
@@ -44,6 +50,7 @@ export default function MyApplicationsPage() {
                 <th className="px-3 py-3">Project Title</th>
                 <th className="px-3 py-3">Supervisor</th>
                 <th className="px-3 py-3">Project Type</th>
+                <th className="px-3 py-3">Group Number</th>
                 <th className="px-3 py-3">Group Name</th>
                 <th className="px-3 py-3">Status</th>
                 <th className="px-3 py-3">Members</th>
@@ -54,7 +61,7 @@ export default function MyApplicationsPage() {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td className="px-3 py-8 text-center text-slate-500" colSpan={8}>
+                  <td className="px-3 py-8 text-center text-slate-500" colSpan={9}>
                     You have not yet selected any projects. For assistance with the selection process, please get in
                     touch with the administrative staff.
                   </td>
@@ -68,6 +75,7 @@ export default function MyApplicationsPage() {
                       <td className="whitespace-nowrap px-3 py-3">{row.topic.title}</td>
                       <td className="whitespace-nowrap px-3 py-3">{row.topic.owner.name}</td>
                       <td className="whitespace-nowrap px-3 py-3">Group</td>
+                      <td className="whitespace-nowrap px-3 py-3">{row.group.groupNumber || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-3">{row.group.name}</td>
                       <td className="whitespace-nowrap px-3 py-3">{statusLabel(row.status)}</td>
                       <td className="whitespace-nowrap px-3 py-3">
@@ -82,17 +90,21 @@ export default function MyApplicationsPage() {
                         {canWithdraw ? (
                           <Button
                             variant="secondary"
+                            disabled={busyId === row.id}
                             onClick={async () => {
                               setError("");
+                              setBusyId(row.id);
                               try {
                                 await api(`/api/applications/${row.id}/withdraw`, { method: "POST" });
                                 setRows((current) => current.filter((item) => item.id !== row.id));
                               } catch (err) {
                                 setError(err instanceof ApiError ? err.message : "Could not withdraw");
+                              } finally {
+                                setBusyId(null);
                               }
                             }}
                           >
-                            Withdraw
+                            {busyId === row.id ? "Withdrawing…" : "Withdraw"}
                           </Button>
                         ) : (
                           "—"

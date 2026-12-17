@@ -3,6 +3,7 @@
 /** Leader chooses a topic from the Capstone-style catalogue, then opens Enter details. */
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { QuotaCallout } from "@/components/QuotaCallout";
 import { StudentTopicTable } from "@/components/StudentTopicTable";
@@ -42,7 +43,7 @@ export default function ApplyPage() {
       <p className="mb-4 mt-1 text-sm text-slate-600">
         Only the group leader can apply, and only to one topic in this round. If the application is not accepted, the
         group waits for the next round.
-        {group ? ` Applying as ${group.name}.` : ""}
+        {group ? ` Applying as ${group.groupNumber ? `${group.groupNumber} · ` : ""}${group.name}.` : ""}
         {group && !group.ready ? " Every member must accept the invitation first." : ""}
       </p>
       <div className="mb-4">
@@ -50,7 +51,11 @@ export default function ApplyPage() {
           A topic application rejected in a previous round will not be visible in the current round.
         </QuotaCallout>
       </div>
-      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <div className="mb-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
       {!open ? <p className="mb-3 text-sm text-slate-600">Applications are closed.</p> : null}
       {open && !group ? <p className="mb-3 text-sm text-slate-600">Form a group before you apply.</p> : null}
       {open && group && isLeader && !ready ? (

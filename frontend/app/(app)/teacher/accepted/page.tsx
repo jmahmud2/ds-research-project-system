@@ -3,6 +3,7 @@
 /** Groups this professor has accepted. Reject undoes an accidental accept. */
 import { useEffect, useState } from "react";
 import { ApplicationTable } from "@/components/ApplicationTable";
+import { StatusNote } from "@/components/FileDropZone";
 import { DownloadButton } from "@/components/DownloadButton";
 import { PageCrumb } from "@/components/PageChrome";
 import { Button } from "@/components/ui";
@@ -12,6 +13,7 @@ import type { Application } from "@/lib/types";
 export default function TeacherAcceptedPage() {
   const [rows, setRows] = useState<Application[]>([]);
   const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   async function load() {
     const data = await api<{ applications: Application[] }>("/api/applications/accepted");
@@ -38,26 +40,31 @@ export default function TeacherAcceptedPage() {
           xlsx={{ path: "/api/applications/accepted/export?format=xlsx", filename: "accepted-groups.xlsx" }}
         />
       </div>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <StatusNote tone="err">{error}</StatusNote> : null}
       <ApplicationTable
         rows={rows}
+        showDescription={false}
         membersHref={(row) => `/teacher/accepted/${row.id}/members`}
         actions={(row) => (
           <Button
             variant="danger"
             className="shrink-0"
+            disabled={busyId === row.id}
             onClick={async () => {
               if (!confirm("Reject this group? You can reaccept it from Rejected Groups.")) return;
               setError("");
+              setBusyId(row.id);
               try {
                 await api(`/api/applications/${row.id}/reject`, { method: "POST" });
                 setRows((current) => current.filter((item) => item.id !== row.id));
               } catch (err) {
                 setError(err instanceof ApiError ? err.message : "Could not reject");
+              } finally {
+                setBusyId(null);
               }
             }}
           >
-            Reject
+            {busyId === row.id ? "Saving…" : "Reject"}
           </Button>
         )}
       />

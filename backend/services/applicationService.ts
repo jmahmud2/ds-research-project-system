@@ -69,6 +69,7 @@ export function shapeApplication(row: AppRow) {
 function mailExtras(row: AppRow, extra: Record<string, string> = {}) {
   return {
     group_name: row.group.name,
+    group_number: row.group.groupNumber ?? "",
     leader_name: personDisplayName(row.group.leader.firstName, row.group.leader.lastName),
     topic_title: row.topic.title,
     course: row.group.course,
@@ -167,6 +168,7 @@ export const applicationService = {
   exportRows(rows: ReturnType<typeof shapeApplication>[]) {
     return {
       headers: [
+        "Group number",
         "Group",
         "Programme",
         "Course",
@@ -181,6 +183,7 @@ export const applicationService = {
         "Decided",
       ],
       rows: rows.map((row) => [
+        row.group.groupNumber ?? "",
         row.group.name,
         row.group.programme,
         row.group.course,

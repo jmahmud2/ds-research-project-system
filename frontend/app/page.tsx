@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { StatusNote } from "@/components/FileDropZone";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button, Input } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -14,10 +15,12 @@ export default function LoginPage() {
   const [eid, setEid] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setBusy(true);
     const form = new FormData(e.currentTarget);
     const nextEid = String(form.get("eid") ?? "").trim();
     const nextPassword = String(form.get("password") ?? "");
@@ -31,6 +34,8 @@ export default function LoginPage() {
       router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -63,9 +68,13 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-        {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
-        <Button className="w-full py-2.5" type="submit">
-          Login
+        {error ? (
+          <div className="mb-3">
+            <StatusNote tone="err">{error}</StatusNote>
+          </div>
+        ) : null}
+        <Button className="w-full py-2.5" type="submit" disabled={busy}>
+          {busy ? "Signing in…" : "Login"}
         </Button>
         <p className="mt-4 text-center text-sm">
           <Link className="text-[#0e7490] hover:underline" href="/forgot">

@@ -1,8 +1,9 @@
 "use client";
 
-/** Application rows. Group Members is a View Members button, matching Capstone accepted groups. */
+/** Application rows. Group Members is a View Members button, matching Capstone accepted groups. Staff can type official group numbers. */
 import { useMemo, useState } from "react";
 import { ViewMembersButton } from "@/components/ActionIcons";
+import { GroupNumberField } from "@/components/GroupNumberField";
 import { SearchField, ShowingLine, filterBySearch } from "@/components/ListChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { memberLine, statusLabel, type Application } from "@/lib/types";
@@ -14,6 +15,8 @@ export function ApplicationTable({
   membersHref,
   selected,
   onSelectedChange,
+  showDescription = true,
+  onGroupNumberSaved,
 }: {
   rows: Application[];
   empty?: string;
@@ -21,6 +24,9 @@ export function ApplicationTable({
   membersHref: (row: Application) => string;
   selected?: number[];
   onSelectedChange?: (ids: number[]) => void;
+  showDescription?: boolean;
+  /** Staff can type an official group number. Professors only see the saved value. */
+  onGroupNumberSaved?: (groupId: number, groupNumber: string | null) => void;
 }) {
   const [search, setSearch] = useState("");
   const filtered = useMemo(
@@ -29,15 +35,15 @@ export function ApplicationTable({
         rows,
         search,
         (row) =>
-          `${row.group.name} ${row.group.leader.name} ${row.group.course} ${row.group.programme} ${memberLine(row.group)} ${row.topic.title} ${row.topic.description} ${row.topic.owner.name} ${statusLabel(row.status)}`,
+          `${row.group.groupNumber ?? ""} ${row.group.name} ${row.group.leader.name} ${row.group.course} ${row.group.programme} ${memberLine(row.group)} ${row.topic.title} ${showDescription ? row.topic.description : ""} ${row.topic.owner.name} ${statusLabel(row.status)}`,
       ),
-    [rows, search],
+    [rows, search, showDescription],
   );
   const showActions = Boolean(actions && rows.some((row) => actions(row) != null));
   const selectable = Boolean(onSelectedChange);
   const visibleIds = filtered.map((row) => row.id);
   const allChecked = selectable && visibleIds.length > 0 && visibleIds.every((id) => selected?.includes(id));
-  const colCount = (showActions ? 10 : 9) + (selectable ? 1 : 0);
+  const colCount = (showActions ? 11 : 10) + (selectable ? 1 : 0) - (showDescription ? 0 : 1);
   return (
     <>
       <SearchField value={search} onChange={setSearch} />
@@ -56,10 +62,11 @@ export function ApplicationTable({
                   />
                 </th>
               ) : null}
+              <th className="w-32 px-3 py-2.5 text-left">Group Number</th>
               <th className="w-40 px-3 py-2.5 text-left">Group Name</th>
               <th className="w-36 px-3 py-2.5 text-left">Group Members</th>
-              <th className="w-[26%] px-3 py-2.5 text-left">Topic Title</th>
-              <th className="w-[26%] px-3 py-2.5 text-left">Description</th>
+              <th className={`${showDescription ? "w-[26%]" : "min-w-[12rem]"} px-3 py-2.5 text-left`}>Topic Title</th>
+              {showDescription ? <th className="w-[26%] px-3 py-2.5 text-left">Description</th> : null}
               <th className="w-24 px-3 py-2.5 text-left">Programme</th>
               <th className="w-24 px-3 py-2.5 text-left">Course</th>
               <th className="w-44 px-3 py-2.5 text-left">Supervisor</th>
@@ -93,12 +100,25 @@ export function ApplicationTable({
                       />
                     </td>
                   ) : null}
+                  <td className="overflow-hidden px-3 py-2.5">
+                    {onGroupNumberSaved ? (
+                      <GroupNumberField
+                        groupId={row.group.id}
+                        value={row.group.groupNumber}
+                        onSaved={(groupNumber) => onGroupNumberSaved(row.group.id, groupNumber)}
+                      />
+                    ) : (
+                      row.group.groupNumber || "—"
+                    )}
+                  </td>
                   <td className="overflow-hidden break-words px-3 py-2.5">{row.group.name}</td>
                   <td className="overflow-hidden px-3 py-2.5">
                     <ViewMembersButton href={membersHref(row)} />
                   </td>
                   <td className="overflow-hidden break-words px-3 py-2.5 font-medium">{row.topic.title}</td>
-                  <td className="overflow-hidden break-words px-3 py-2.5 text-sm">{row.topic.description || "—"}</td>
+                  {showDescription ? (
+                    <td className="overflow-hidden break-words px-3 py-2.5 text-sm">{row.topic.description || "—"}</td>
+                  ) : null}
                   <td className="overflow-hidden px-3 py-2.5">{row.group.programme}</td>
                   <td className="overflow-hidden px-3 py-2.5">{row.group.course}</td>
                   <td className="overflow-hidden break-words px-3 py-2.5">{row.topic.owner.name}</td>

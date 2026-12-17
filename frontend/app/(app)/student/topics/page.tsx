@@ -3,6 +3,7 @@
 /** Visible faculty topics while applications are open. Same catalogue layout as Capstone Choose topic. */
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { QuotaCallout } from "@/components/QuotaCallout";
 import { StudentTopicTable } from "@/components/StudentTopicTable";
@@ -38,7 +39,11 @@ export default function StudentTopicsPage() {
           A topic application rejected in a previous round will not be visible in the current round.
         </QuotaCallout>
       </div>
-      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <div className="mb-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
       <StudentTopicTable
         rows={open ? rows : []}
         actionLabel="Select"

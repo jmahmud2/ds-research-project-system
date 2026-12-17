@@ -2,6 +2,7 @@
 
 /** Pending group invitations. Accept or decline like Capstone Invitations. */
 import { useEffect, useState } from "react";
+import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { Button } from "@/components/ui";
@@ -39,7 +40,11 @@ export default function InvitesPage() {
       <PageCrumb items={["Invitations"]} />
       <h1 className="text-2xl font-semibold">Invitations</h1>
       <p className="mt-1 text-sm text-slate-600">Accept or decline group invitations from other students.</p>
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <div className="mt-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
       <div className="mt-4">
         <ScrollTable>
           <table className={tableClass}>
@@ -80,7 +85,7 @@ export default function InvitesPage() {
                             }
                           }}
                         >
-                          Accept
+                          {busy === row.id ? "Saving…" : "Accept"}
                         </Button>
                         <Button
                           variant="danger"
@@ -97,7 +102,7 @@ export default function InvitesPage() {
                             }
                           }}
                         >
-                          Decline
+                          {busy === row.id ? "Saving…" : "Decline"}
                         </Button>
                       </div>
                     </td>

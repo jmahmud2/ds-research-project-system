@@ -40,6 +40,10 @@ export default function StaffApplicationsPage() {
           <span className="font-medium">Download:</span> A CSV or Excel file can be obtained by clicking the Download
           button.
         </li>
+        <li>
+          <span className="font-medium">Group Number:</span> Type the official number for a group, then leave the
+          box (or press Enter) to save. Numbers must be unique on that course.
+        </li>
       </ul>
       <div className="flex flex-wrap items-center gap-2">
         <SelectVisibleButton
@@ -83,6 +87,11 @@ export default function StaffApplicationsPage() {
         membersHref={(row) => `/staff/applications/${row.id}/members`}
         selected={selected}
         onSelectedChange={setSelected}
+        onGroupNumberSaved={(groupId, groupNumber) =>
+          setRows((current) =>
+            current.map((row) => (row.group.id === groupId ? { ...row, group: { ...row.group, groupNumber } } : row)),
+          )
+        }
       />
     </div>
   );

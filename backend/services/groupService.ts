@@ -70,6 +70,7 @@ const include = {
 export function shapeGroup(group: {
   id: number;
   name: string;
+  groupNumber?: string | null;
   course: string;
   programme: string;
   createdAt: Date;
@@ -101,6 +102,7 @@ export function shapeGroup(group: {
   return {
     id: group.id,
     name: group.name,
+    groupNumber: group.groupNumber ?? null,
     course: group.course,
     programme: group.programme,
     createdAt: group.createdAt.toISOString(),
@@ -177,6 +179,37 @@ export const groupService = {
     }
     await prisma.projectGroup.delete({ where: { id: row.groupId } });
     return { accepted: false, group: null };
+  },
+
+  /** Staff official group number. Unique per course. Empty string clears it. */
+  async setNumber(groupId: number, raw: string) {
+    const group = await prisma.projectGroup.findUnique({ where: { id: groupId } });
+    if (!group) throw new AppError(404, "Group not found.", "NOT_FOUND");
+    const groupNumber = raw.trim() || null;
+    if (groupNumber && groupNumber.length > 32) {
+      throw new AppError(400, "Group number must be 32 characters or fewer.", "NUMBER_TOO_LONG");
+    }
+    if (groupNumber) {
+      const clash = await prisma.projectGroup.findFirst({
+        where: { course: group.course, groupNumber, id: { not: groupId } },
+      });
+      if (clash) {
+        throw new AppError(400, "That group number is already used on this course.", "DUPLICATE_NUMBER");
+      }
+    }
+    try {
+      const updated = await prisma.projectGroup.update({
+        where: { id: groupId },
+        data: { groupNumber },
+        include,
+      });
+      return shapeGroup(updated);
+    } catch (error) {
+      if (typeof error === "object" && error && "code" in error && error.code === "P2002") {
+        throw new AppError(400, "That group number is already used on this course.", "DUPLICATE_NUMBER");
+      }
+      throw error;
+    }
   },
 
   /** Groups that are not yet placed, for a staff leftover placement. */

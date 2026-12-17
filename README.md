@@ -45,3 +45,10 @@ Demo logins (laptop seed only, not live campus accounts):
 | Student (DSC6022) | mli29 | 50000006 |
 
 Do not commit `.env`. Use **`npm run db:generate`** / **`npm run db:deploy`**. Do not `npx prisma`.
+
+
+## Deploy (campus host)
+
+Production OS is **Ubuntu 22.04.5 LTS**. Step-by-step: **[docs/deploy-ubuntu.md](docs/deploy-ubuntu.md)**. Environment variables: **[ENV.md](ENV.md)**.
+
+Do not commit `.env` or `.env.local`. First staff user on a new database: `npx tsx scripts/bootstrap-staff.ts` (see [docs/deploy-ubuntu.md](docs/deploy-ubuntu.md) §6). Do not run `seed-demo.ts` on a live host.

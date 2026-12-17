@@ -50,13 +50,23 @@ function userMailParams(user: User) {
   };
 }
 
+const emptyFilters = {
+  eid: "",
+  studentId: "",
+  name: "",
+  email: "",
+  role: "",
+  programme: "",
+  course: "",
+};
+
 const emptyForm = {
   eid: "",
   studentId: "",
   firstName: "",
   lastName: "",
-  email: "",
-  password: "",
+  email: "", // staff types this; never pre-filled or browser-autofilled
+  password: "", // leave blank so the default (EID or Student ID) is used
   role: "student",
   programme: "",
   course: "",
@@ -87,15 +97,7 @@ export default function UsersPage() {
   const router = useRouter();
   const [data, setData] = useState<ListResponse>({ items: [], total: 0, page: 1, pageSize: 100 });
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({
-    eid: "",
-    studentId: "",
-    name: "",
-    email: "",
-    role: "",
-    programme: "",
-    course: "",
-  });
+  const [filters, setFilters] = useState(emptyFilters);
   const [sortBy, setSortBy] = useState("eid");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
@@ -114,6 +116,7 @@ export default function UsersPage() {
   const [mailUser, setMailUser] = useState<User | null>(null);
   const [mailError, setMailError] = useState("");
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
   const [programmes, setProgrammes] = useState<StudyProgramme[]>([]);
   const [courses, setCourses] = useState<StudyCourse[]>([]);
 
@@ -177,6 +180,28 @@ export default function UsersPage() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const added = params.get("added");
+    if (added != null) {
+      const n = Number(added);
+      const failed = Number(params.get("failed") || "0");
+      setMessage(
+        failed
+          ? `${n} user(s) imported. ${failed} row(s) failed.`
+          : n === 1
+            ? "1 user imported. Login details were emailed automatically."
+            : `${n} user(s) imported.`,
+      );
+      setSearch("");
+      setFilters(emptyFilters);
+      setPage(1);
+      setSortBy("createdAt");
+      setOrder("desc");
+      setPanel(null);
+      window.history.replaceState(null, "", window.location.pathname);
+      void load({ page: 1, search: "", filters: emptyFilters, sortBy: "createdAt", order: "desc" });
+      return;
+    }
     const timer = window.setTimeout(() => {
       setPage(1);
       void load({ page: 1, search });
@@ -289,10 +314,15 @@ export default function UsersPage() {
           xlsx={{ path: "/api/users/export?format=xlsx", filename: "users.xlsx" }}
         />
       </div>
-      {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+      {message ? (
+        <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          {message}
+        </p>
+      ) : null}
 
       {panel === "add" ? (
         <Card title="Add User">
+          <form autoComplete="off" onSubmit={(e) => e.preventDefault()}>
           <div className="grid gap-3 md:grid-cols-2">
             <label className="block text-sm">
               <span className="mb-1 block text-slate-700">EID</span>
@@ -318,11 +348,23 @@ export default function UsersPage() {
             </label>
             <label className="block text-sm">
               <span className="mb-1 block text-slate-700">Email</span>
-              <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <Input
+                type="email"
+                name="staff-add-email"
+                autoComplete="off"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
             </label>
             <label className="block text-sm">
               <span className="mb-1 block text-slate-700">Password</span>
-              <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <Input
+                type="password"
+                name="staff-add-password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
               <span className="mt-1 block text-xs text-slate-500">
                 Leave blank to use the EID (staff and professors) or Student ID (students). Login details are emailed
                 automatically.
@@ -364,15 +406,18 @@ export default function UsersPage() {
           {formError ? <p className="mt-3 text-sm text-red-600">{formError}</p> : null}
           <div className="mt-3 flex gap-2">
             <Button
+              disabled={saving}
               onClick={async () => {
                 setFormError("");
                 if (form.role === "student" && !form.studentId.trim()) {
                   setFormError("Student ID is required. It is the student’s default password.");
                   return;
                 }
+                setSaving(true);
                 try {
                   await api("/api/users", {
                     method: "POST",
+                    timeoutMs: false,
                     body: JSON.stringify({
                       eid: form.eid.trim(),
                       studentId: form.studentId.trim() || null,
@@ -387,19 +432,33 @@ export default function UsersPage() {
                   });
                   setPanel(null);
                   setForm(emptyForm);
+                  setSearch("");
+                  setFilters(emptyFilters);
+                  setPage(1);
+                  setSortBy("createdAt");
+                  setOrder("desc");
                   setMessage("User added. Login details were emailed automatically.");
-                  await load();
+                  await load({
+                    page: 1,
+                    search: "",
+                    filters: emptyFilters,
+                    sortBy: "createdAt",
+                    order: "desc",
+                  });
                 } catch (err) {
                   setFormError(err instanceof ApiError ? err.message : "Could not add user");
+                } finally {
+                  setSaving(false);
                 }
               }}
             >
-              Submit
+              {saving ? "Saving…" : "Submit"}
             </Button>
-            <Button variant="secondary" onClick={() => setPanel(null)}>
+            <Button variant="secondary" disabled={saving} onClick={() => setPanel(null)}>
               Cancel
             </Button>
           </div>
+          </form>
         </Card>
       ) : null}
 

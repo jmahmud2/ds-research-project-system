@@ -1,0 +1,17 @@
+[Unit]
+Description=DS Research Project frontend
+After=network.target ds-research-api.service
+Requires=ds-research-api.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ds-research/frontend
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npx next start -H 127.0.0.1 -p 3020
+Restart=on-failure
+RestartSec=5
+User=REPLACE_LINUX_USER
+Group=REPLACE_LINUX_USER
+
+[Install]
+WantedBy=multi-user.target

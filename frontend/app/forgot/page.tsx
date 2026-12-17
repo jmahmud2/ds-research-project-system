@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { StatusNote } from "@/components/FileDropZone";
 import { Button, Input } from "@/components/ui";
 import { api } from "@/lib/api";
 
@@ -11,6 +12,7 @@ export default function ForgotPage() {
   const [eid, setEid] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f0fdfa] p-4">
@@ -19,21 +21,24 @@ export default function ForgotPage() {
         onSubmit={async (e) => {
           e.preventDefault();
           setError("");
+          setBusy(true);
           try {
             await api("/api/auth/forgot-password", { method: "POST", body: JSON.stringify({ eid }) });
             setMessage("If this EID exists, a new password was emailed.");
           } catch (err) {
             setError(err instanceof Error ? err.message : "Failed");
+          } finally {
+            setBusy(false);
           }
         }}
       >
         <BrandLogo className="mx-auto mb-4 h-12 w-auto" />
         <h1 className="text-lg font-semibold">Forgot password</h1>
         <Input placeholder="EID" value={eid} onChange={(e) => setEid(e.target.value)} />
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
-        <Button type="submit" className="w-full">
-          Send new password
+        {error ? <StatusNote tone="err">{error}</StatusNote> : null}
+        {message ? <StatusNote tone="ok">{message}</StatusNote> : null}
+        <Button type="submit" className="w-full" disabled={busy}>
+          {busy ? "Sending…" : "Send new password"}
         </Button>
         <Link className="block text-center text-sm text-[#0e7490]" href="/">
           Back to login

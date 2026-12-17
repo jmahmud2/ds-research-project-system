@@ -27,6 +27,7 @@ export type GroupPerson = {
 export type ProjectGroup = {
   id: number;
   name: string;
+  groupNumber: string | null;
   course: string;
   programme: string;
   createdAt: string;

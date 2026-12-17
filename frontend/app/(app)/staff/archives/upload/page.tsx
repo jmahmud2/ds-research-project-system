@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { FileDropZone, StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { Button, Input } from "@/components/ui";
 import { api } from "@/lib/api";
+import { withBasePath } from "@/lib/basePath";
 
 const SAMPLE_CSV = `eid,studentid,givennames,surname,groupname,projecttitle,supervisoreid,term,course,programme
 wklam2,50000021,Wai Keung,LAM,Data Hawks,Predicting MTR crowding from public timetable and occupancy data,jmahmud,Sem B,DSC6002,MSDS
@@ -12,10 +14,8 @@ wklam2,50000021,Wai Keung,LAM,Data Hawks,Predicting MTR crowding from public tim
 
 export default function UploadAcademicYearPage() {
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [label, setLabel] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,11 +29,6 @@ export default function UploadAcademicYearPage() {
     setError("");
     setMessage("");
     setFile(next);
-    if (next && inputRef.current) {
-      const transfer = new DataTransfer();
-      transfer.items.add(next);
-      inputRef.current.files = transfer.files;
-    }
   }
 
   async function upload() {
@@ -57,7 +52,6 @@ export default function UploadAcademicYearPage() {
       setMessage(`${result.created} project row(s) imported for ${result.archive.label}.${extra}`);
       if (result.errors.length) setError(result.errors.join(" "));
       setFile(null);
-      if (inputRef.current) inputRef.current.value = "";
       if (!result.errors.length) router.push(`/staff/archives/${result.archive.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
@@ -99,44 +93,35 @@ export default function UploadAcademicYearPage() {
           className="max-w-sm"
         />
       </label>
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          assignFile(e.dataTransfer.files[0] ?? null);
-        }}
-        className={`flex min-h-[108px] items-center justify-center rounded-md border-2 border-dashed px-4 py-8 text-sm text-slate-600 ${
-          dragging ? "border-[#0e7490] bg-teal-50" : "border-slate-300"
-        }`}
-      >
-        <span className="mr-2">Drop your CSV file here OR</span>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".csv,text/csv"
-          className="hidden"
-          onChange={(e) => assignFile(e.target.files?.[0] ?? null)}
-        />
-        <Button type="button" onClick={() => inputRef.current?.click()}>
-          Choose File
+      <FileDropZone file={file} onFile={assignFile} busy={busy} />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button disabled={busy || !file} onClick={() => void upload()}>
+          {busy ? "Uploading…" : "Upload"}
         </Button>
-        <span className="ml-2 text-slate-500">{file ? file.name : "No file chosen"}</span>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => window.location.assign(withBasePath("/staff/archives"))}
+        >
+          Cancel
+        </Button>
       </div>
-      <Button className="mt-4" disabled={busy} onClick={() => void upload()}>
-        Upload
-      </Button>
       <div className="mt-4">
         <button type="button" className="text-sm text-[#0e7490] hover:underline" onClick={downloadSample}>
           Download Sample CSV
         </button>
       </div>
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
-      {message ? <p className="mt-3 text-sm text-emerald-700">{message}</p> : null}
+      {error ? (
+        <div className="mt-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
+      {message ? (
+        <div className="mt-3">
+          <StatusNote tone="ok">{message}</StatusNote>
+        </div>
+      ) : null}
     </div>
   );
 }

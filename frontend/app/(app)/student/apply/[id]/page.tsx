@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -101,8 +102,16 @@ export default function ApplyDetailsPage() {
           </div>
         </dl>
       ) : null}
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
-      {message ? <p className="mt-3 text-sm text-emerald-700">{message}</p> : null}
+      {error ? (
+        <div className="mt-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
+      {message ? (
+        <div className="mt-3">
+          <StatusNote tone="ok">{message}</StatusNote>
+        </div>
+      ) : null}
       {!group ? <p className="mt-3 text-sm text-slate-600">Form a group before you apply.</p> : null}
       {group && !isLeader ? (
         <p className="mt-3 text-sm text-slate-600">Ask {group.leader.name} to submit the application.</p>
@@ -113,7 +122,7 @@ export default function ApplyDetailsPage() {
       <div className="mt-6 flex flex-wrap gap-2">
         {isLeader ? (
           <Button type="button" disabled={!canApply} onClick={() => void apply()}>
-            Apply
+            {busy ? "Applying…" : "Apply"}
           </Button>
         ) : null}
         <Button type="button" variant="secondary" onClick={() => router.push("/student/apply")}>

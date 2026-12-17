@@ -1,4 +1,4 @@
-/** Project groups. The leader enters every member’s EID, SID, surname, given names, and email. Staff can list groups that are not yet placed. */
+/** Project groups. The leader enters every member’s EID, SID, surname, given names, and email. Staff can list groups that are not yet placed and assign official group numbers. */
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { groupService } from "../services/groupService.js";
@@ -10,6 +10,12 @@ export async function mine(req: Request, res: Response) {
 
 export async function unplaced(_req: Request, res: Response) {
   res.json({ groups: await groupService.unplaced() });
+}
+
+export async function setNumber(req: Request, res: Response) {
+  const input = z.object({ groupNumber: z.string() }).parse(req.body);
+  const group = await groupService.setNumber(Number(req.params.id), input.groupNumber);
+  res.json({ group });
 }
 
 export async function create(req: Request, res: Response) {

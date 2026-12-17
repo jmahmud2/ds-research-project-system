@@ -7,6 +7,7 @@ import { DeleteIconButton, EditIconButton } from "@/components/ActionIcons";
 import { DownloadButton } from "@/components/DownloadButton";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
+import { StatusNote } from "@/components/FileDropZone";
 import { QuotaCallout } from "@/components/QuotaCallout";
 import { Button, Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -109,9 +110,15 @@ export default function TeacherTopicsPage() {
         </div>
       )}
       {!canAdd ? (
-        <p className="mb-3 text-sm text-red-600">Professors can add topics while the topic-entry stage is open.</p>
+        <div className="mb-3">
+          <StatusNote tone="err">Professors can add topics while the topic-entry stage is open.</StatusNote>
+        </div>
       ) : null}
-      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <div className="mb-3">
+          <StatusNote tone="err">{error}</StatusNote>
+        </div>
+      ) : null}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SelectVisibleButton
           count={filtered.length}

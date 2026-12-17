@@ -42,3 +42,18 @@ FLUSH PRIVILEGES;
 ```
 
 Then, in `backend`: `npm run db:generate`, `npm run db:deploy`, and `npm run db:seed`.
+
+## Production host
+
+Production OS is Ubuntu 22.04.5 LTS. Copy-paste steps: [docs/deploy-ubuntu.md](docs/deploy-ubuntu.md). On the live host, typical values are:
+
+| Variable | Production |
+|---|---|
+| `NODE_ENV` | `production` (required for a long `SESSION_SECRET`; also makes the session cookie `Secure`, so the public URL must be HTTPS) |
+| `LISTEN_HOST` | `127.0.0.1` so the API is not on the public network |
+| `FRONTEND_ORIGIN` | The public `https://…` origin with no path and no trailing slash |
+| `SYSTEM_URL` | That origin plus `/research` (login page) |
+| `TRUST_PROXY` | `1` if IIS / nginx / Apache sits in front |
+| `NEXT_PUBLIC_API_URL` | Unset (browser uses same-origin `/research/api`) |
+
+First staff account (after migrate): from `backend/`, `npx tsx scripts/bootstrap-staff.ts --eid=chuchung --firstName=Ken --lastName=CHUNG --email=chuchung@cityu.edu.hk`. Default password is that EID. Do not run `backend/scripts/seed-demo.ts` on the live host.

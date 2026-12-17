@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DeleteIconButton, ViewIconButton } from "@/components/ActionIcons";
+import { DownloadButton } from "@/components/DownloadButton";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { Button, Select } from "@/components/ui";
@@ -74,6 +75,9 @@ export default function ArchivesPage() {
           <span className="font-medium">Delete:</span> Removes the stored student projects for that year (Sem B and
           Summer snapshots). The live year, groups, and User Management are not changed. Export first if you still need
           the history.
+        </li>
+        <li>
+          <span className="font-medium">Download:</span> From the year list, or from a year&apos;s project table, download a CSV or Excel file of that year&apos;s student projects.
         </li>
         <li>
           <span className="font-medium">Upload Academic Year:</span> Import a previous year&apos;s student projects.
@@ -170,7 +174,18 @@ export default function ArchivesPage() {
                   <td className="px-3 py-3">{year.termSummary || "—"}</td>
                   <td className="px-3 py-3">{formatDate(year.createdAt)}</td>
                   <td className="px-3 py-3">
-                    <div className="flex gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <DownloadButton
+                        label="Download"
+                        csv={{
+                          path: `/api/archives/${year.academicYear}/export?format=csv`,
+                          filename: `${year.academicYear.replace("/", "-")}-projects.csv`,
+                        }}
+                        xlsx={{
+                          path: `/api/archives/${year.academicYear}/export?format=xlsx`,
+                          filename: `${year.academicYear.replace("/", "-")}-projects.xlsx`,
+                        }}
+                      />
                       <ViewIconButton href={`/staff/archives/${year.academicYear}`} />
                       {year.id === 0 ? null : (
                         <DeleteIconButton
