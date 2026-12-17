@@ -1,6 +1,6 @@
 /**
  * Faculty topics. Staff see every topic and can add one for a professor. Professors see and edit their own.
- * Students see visible topics while applications are open.
+ * Students see visible topics for their own programme (MSDS or MSAIFS) while applications are open.
  */
 import type { Request, Response } from "express";
 import { z } from "zod";
@@ -18,6 +18,8 @@ const topicBody = z.object({
   groupQuota: z.coerce.number().int().min(1),
   visibleToStudents: z.boolean().optional(),
   ownerEid: z.string().min(1).optional(),
+  programme: z.string().min(1),
+  course: z.string().min(1),
 });
 
 export async function addWindow(req: Request, res: Response) {
@@ -51,14 +53,19 @@ export async function list(req: Request, res: Response) {
   }
   const applicationsOpen = await settingsService.applicationsOpen();
   const membership = await prisma.groupMember.findUnique({ where: { userId: actor.id } });
-  const studentIds = membership ? [actor.id] : [actor.id];
+  const student = await prisma.user.findUnique({
+    where: { id: actor.id },
+    select: { programme: true, course: true },
+  });
   const group = membership
     ? await prisma.groupMember.findMany({ where: { groupId: membership.groupId }, select: { userId: true } })
     : [];
   const topics = applicationsOpen
     ? await topicService.list({
         visibleOnly: true,
-        studentIds: group.length ? group.map((row) => row.userId) : studentIds,
+        studentIds: group.length ? group.map((row) => row.userId) : [actor.id],
+        programme: student?.programme,
+        course: student?.course,
       })
     : [];
   res.json({ topics, applicationsOpen });

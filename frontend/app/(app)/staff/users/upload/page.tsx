@@ -76,8 +76,8 @@ export default function UploadUsersPage() {
       <h1 className="text-2xl font-semibold">Upload Users</h1>
       <p className="mb-5 mt-1 text-sm text-slate-600">
         Import students from a CSV file. Columns: EID, Student ID, Given names, Surname, email, role, programme, course.
-        Programme must match Programme Management. Course must match Course Management (DSC6002 or DSC6022). Leave
-        password unused. The default is the Student ID for students and the EID for staff and professors. Each new
+        Programme must match Programme Management. Course must match the course locked to that programme.
+        Leave password unused. The default is the Student ID for students and the EID for staff and professors. Each new
         account is emailed login details automatically. After a successful import you return to User Management.
       </p>
       <FileDropZone file={file} onFile={assignFile} busy={busy} />

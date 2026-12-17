@@ -115,10 +115,11 @@ apiRouter.patch("/users/:id", requireAuth, requireRole("staff"), asyncHandler(us
 apiRouter.delete("/users/:id", requireAuth, requireRole("staff"), asyncHandler(userController.removeOne));
 apiRouter.post("/users/:id/send-password", requireAuth, requireRole("staff"), asyncHandler(userController.sendPassword));
 
-apiRouter.get("/programmes", requireAuth, requireRole("staff"), asyncHandler(programmeController.list));
+apiRouter.get("/programmes", requireAuth, requireRole("staff", "teacher", "student"), asyncHandler(programmeController.list));
 apiRouter.post("/programmes", requireAuth, requireRole("staff"), asyncHandler(programmeController.create));
+apiRouter.patch("/programmes/:id", requireAuth, requireRole("staff"), asyncHandler(programmeController.update));
 apiRouter.delete("/programmes/:id", requireAuth, requireRole("staff"), asyncHandler(programmeController.remove));
-apiRouter.get("/courses", requireAuth, requireRole("staff"), asyncHandler(courseController.list));
+apiRouter.get("/courses", requireAuth, requireRole("staff", "teacher"), asyncHandler(courseController.list));
 apiRouter.post("/courses", requireAuth, requireRole("staff"), asyncHandler(courseController.create));
 apiRouter.delete("/courses/:id", requireAuth, requireRole("staff"), asyncHandler(courseController.remove));
 

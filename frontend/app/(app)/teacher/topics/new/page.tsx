@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";
 import { QuotaCallout } from "@/components/QuotaCallout";
+import { TopicAudienceFields } from "@/components/TopicAudienceFields";
 import { Button, Input, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { defaultTopicQuota, quotaHint, TOPIC_QUOTA_HELP, type QuotaBudget } from "@/lib/quotas";
@@ -16,6 +17,8 @@ export default function TeacherNewTopicPage() {
     remarks: "",
     groupQuota: "1",
     visibleToStudents: false,
+    programme: "",
+    course: "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,8 @@ export default function TeacherNewTopicPage() {
       <PageCrumb items={[{ href: "/teacher/topics", label: "Topic Management" }, "Add New Topic"]} />
       <h1 className="text-2xl font-semibold">Add New Topic</h1>
       <p className="mb-3 mt-1 text-sm text-slate-600">
-        Set the topic title, description, group quota, and whether students can see it.
+        Set the programme, course, title, description, group quota, and whether students can see it. MSDS students only
+        see MSDS topics; MSAIFS students only see MSAIFS topics.
       </p>
       <div className="mb-6">
         <QuotaCallout>
@@ -68,6 +72,8 @@ export default function TeacherNewTopicPage() {
                 remarks: form.remarks.trim() || undefined,
                 groupQuota: Number(form.groupQuota),
                 visibleToStudents: form.visibleToStudents,
+                programme: form.programme,
+                course: form.course,
               }),
             });
             router.push("/teacher/topics");
@@ -78,6 +84,11 @@ export default function TeacherNewTopicPage() {
           }
         }}
       >
+        <TopicAudienceFields
+          programme={form.programme}
+          course={form.course}
+          onChange={(next) => setForm({ ...form, ...next })}
+        />
         <Field label="Title:">
           <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         </Field>

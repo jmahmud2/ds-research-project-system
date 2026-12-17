@@ -61,7 +61,7 @@ model User {
   department         String    @default("") @db.VarChar(255)
   /// Master's programme name from StudyProgramme.
   programme          String?   @db.VarChar(64)
-  /// Course code from StudyCourse (DSC6002 or DSC6022 for students on this system).
+  /// Course code from StudyCourse, locked to the student’s programme.
   course             String?   @db.VarChar(32)
   mustChangePassword Boolean   @default(false)
   lastAccess         DateTime?
@@ -76,14 +76,20 @@ model User {
   @@index([role])
 }
 
-/// Master's programmes that use this system. Staff add names on Programme Management.
+/// Master's programmes that use this system. Staff set the course and group size on Programme Management.
 model StudyProgramme {
-  id        Int      @id @default(autoincrement())
-  name      String   @unique @db.VarChar(64)
-  createdAt DateTime @default(now())
+  id         Int      @id @default(autoincrement())
+  name       String   @unique @db.VarChar(64)
+  /// Course code this programme is locked to. Staff type it on Programme Management.
+  courseCode String   @default("") @db.VarChar(32)
+  groupMin   Int      @default(5)
+  groupMax   Int      @default(5)
+  createdAt  DateTime @default(now())
+
+  @@index([courseCode])
 }
 
-/// Research-project course codes. Staff add codes on Course Management.
+/// Research-project course codes kept in sync with Programme Management.
 model StudyCourse {
   id        Int      @id @default(autoincrement())
   code      String   @unique @db.VarChar(32)
@@ -131,12 +137,17 @@ model TeacherQuota {
 }
 
 /// Faculty topic. A professor posts it while topic collection is open. groupQuota is how many groups they will take.
+/// Programme and course are required. Students only see topics for their own programme and its locked course.
 model Topic {
   id                Int           @id @default(autoincrement())
   ownerId           Int
   title             String        @db.VarChar(255)
   description       String        @db.Text
   remarks           String?       @db.Text
+  /// Master's programme this topic is for (from Programme Management).
+  programme         String        @default("") @db.VarChar(64)
+  /// Course code this topic is for (locked to that programme).
+  course            String        @default("") @db.VarChar(32)
   groupQuota        Int           @default(1)
   visibleToStudents Boolean       @default(false)
   createdAt         DateTime      @default(now())
@@ -146,6 +157,8 @@ model Topic {
 
   @@index([ownerId])
   @@index([visibleToStudents])
+  @@index([programme])
+  @@index([course])
 }
 
 /// Leader-led project group for one course. A student is in at most one live group.

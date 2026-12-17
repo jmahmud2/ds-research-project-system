@@ -47,9 +47,16 @@ async function upsertUser(row: {
 }
 
 async function main() {
-  for (const name of ["MSDS", "MSAIFS"]) {
-    await prisma.studyProgramme.upsert({ where: { name }, create: { name }, update: {} });
-  }
+  await prisma.studyProgramme.upsert({
+    where: { name: "MSDS" },
+    create: { name: "MSDS", courseCode: "DSC6002", groupMin: 5, groupMax: 5 },
+    update: {},
+  });
+  await prisma.studyProgramme.upsert({
+    where: { name: "MSAIFS" },
+    create: { name: "MSAIFS", courseCode: "DSC6022", groupMin: 4, groupMax: 5 },
+    update: {},
+  });
   for (const code of ["DSC6002", "DSC6022"]) {
     await prisma.studyCourse.upsert({ where: { code }, create: { code }, update: {} });
   }

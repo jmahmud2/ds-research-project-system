@@ -3,7 +3,7 @@
 /** Staff leftover placement: unplaced group onto a topic. The professor is not emailed. */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";
 import { Button, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -32,6 +32,23 @@ export default function AssignLeftoverPage() {
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load leftover placement"));
   }, []);
 
+  const selectedGroup = groups.find((group) => String(group.id) === groupId);
+  const matchingTopics = useMemo(
+    () =>
+      selectedGroup
+        ? topics.filter(
+            (topic) => topic.programme === selectedGroup.programme && topic.course === selectedGroup.course,
+          )
+        : topics,
+    [topics, selectedGroup],
+  );
+
+  useEffect(() => {
+    if (!matchingTopics.some((topic) => String(topic.id) === topicId)) {
+      setTopicId(matchingTopics[0] ? String(matchingTopics[0].id) : "");
+    }
+  }, [matchingTopics, topicId]);
+
   return (
     <div className="max-w-5xl">
       <PageCrumb
@@ -43,8 +60,9 @@ export default function AssignLeftoverPage() {
       />
       <h1 className="text-2xl font-semibold">Assign Group to Topic</h1>
       <p className="mb-6 mt-1 text-sm text-slate-600">
-        Record a leftover placement for a group that is not yet accepted. Topic and supervision quotas still apply. The
-        professor is not emailed. Students in the group are emailed.
+        Record a leftover placement for a group that is not yet accepted. Only topics for that group’s programme and
+        course are listed. Topic and supervision quotas still apply. The professor is not emailed. Students in the group
+        are emailed.
       </p>
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
       <form
@@ -91,15 +109,18 @@ export default function AssignLeftoverPage() {
             value={topicId}
             onChange={setTopicId}
             options={
-              topics.length
-                ? topics.map((topic) => ({ value: String(topic.id), label: topic.title }))
-                : [{ value: "", label: "No topics" }]
+              matchingTopics.length
+                ? matchingTopics.map((topic) => ({
+                    value: String(topic.id),
+                    label: `${topic.title} (${topic.programme} · ${topic.course})`,
+                  }))
+                : [{ value: "", label: "No matching topics for this programme" }]
             }
             className="min-w-56"
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy || !groups.length || !topics.length}>
+          <Button type="submit" disabled={busy || !groups.length || !matchingTopics.length}>
             Record Placement
           </Button>
           <Button type="button" variant="secondary" onClick={() => router.push("/staff/accepted/unassigned")}>

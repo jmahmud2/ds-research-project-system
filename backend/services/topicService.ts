@@ -1,7 +1,7 @@
 /**
  * Faculty topics. Professors create and edit them only while topic collection is open.
  * Staff can add a topic for a professor at any time (same as Capstone staff Add Project).
- * Students see a topic only when it is marked visible and applications are open.
+ * Students see a topic only when it is marked visible, applications are open, and it matches their programme.
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../database/index.js";
@@ -10,6 +10,7 @@ import { parseCsv } from "../utils/csv.js";
 import { AppError } from "../utils/errors.js";
 import { teacherDisplayName } from "../utils/names.js";
 import { wasRejectedFromTopic } from "../utils/quota.js";
+import { resolveTopicAudience } from "../utils/topicAudience.js";
 import { quotaService } from "./quotaService.js";
 import { settingsService } from "./settingsService.js";
 
@@ -25,6 +26,8 @@ function shape(topic: TopicRow, counts: { accepted: number; pending: number }) {
     title: topic.title,
     description: topic.description,
     remarks: topic.remarks,
+    programme: topic.programme,
+    course: topic.course,
     groupQuota: topic.groupQuota,
     visibleToStudents: topic.visibleToStudents,
     acceptedCount: counts.accepted,
@@ -78,7 +81,13 @@ export const topicService = {
             })
           ).map((row) => row.userId)
         : [actor.id];
-      const visible = await this.list({ visibleOnly: true, studentIds });
+      const student = await prisma.user.findUnique({ where: { id: actor.id }, select: { programme: true, course: true } });
+      const visible = await this.list({
+        visibleOnly: true,
+        studentIds,
+        programme: student?.programme,
+        course: student?.course,
+      });
       const topic = visible.find((row) => row.id === topicId);
       if (!topic) throw new AppError(404, "Topic not found.", "NOT_FOUND");
       return topic;
@@ -92,13 +101,24 @@ export const topicService = {
     return shape(existing, counts.get(existing.id) ?? { accepted: 0, pending: 0 });
   },
 
-  async list(filter: { ownerId?: number; visibleOnly?: boolean; studentIds?: number[] }) {
+  async list(filter: {
+    ownerId?: number;
+    visibleOnly?: boolean;
+    studentIds?: number[];
+    programme?: string | null;
+    course?: string | null;
+  }) {
     const where: Prisma.TopicWhereInput = {};
     if (filter.ownerId) where.ownerId = filter.ownerId;
     if (filter.visibleOnly) {
       where.visibleToStudents = true;
       const hiddenOwners = await quotaService.inactiveTeacherIds();
       if (hiddenOwners.length) where.ownerId = { notIn: hiddenOwners };
+      const programme = filter.programme?.trim() ?? "";
+      const course = filter.course?.trim() ?? "";
+      if (!programme) return [];
+      where.programme = programme;
+      if (course) where.course = course;
     }
     const rows = await prisma.topic.findMany({ where, include, orderBy: { createdAt: "desc" } });
     const counts = await countsFor(rows.map((row) => row.id));
@@ -123,6 +143,8 @@ export const topicService = {
       groupQuota: number;
       visibleToStudents?: boolean;
       ownerEid?: string;
+      programme: string;
+      course: string;
     },
   ) {
     if (actor.role === "teacher") await requireCollectionOpen();
@@ -143,13 +165,20 @@ export const topicService = {
     if (actor.role === "teacher" && !ownerActive) {
       throw new AppError(400, "Inactive professors cannot add topics this year.", "TEACHER_INACTIVE");
     }
-    await quotaService.assertTeacherTopicQuota(owner.id, groupQuota);
+    if (actor.role === "teacher") {
+      await quotaService.assertTeacherTopicQuota(owner.id, groupQuota);
+    } else {
+      await quotaService.assertTeacherTopicQuotaIfYearSet(owner.id, groupQuota);
+    }
+    const audience = await resolveTopicAudience(input.programme, input.course);
     const topic = await prisma.topic.create({
       data: {
         ownerId: owner.id,
         title,
         description,
         remarks: input.remarks?.trim() || null,
+        programme: audience.programme,
+        course: audience.course,
         groupQuota,
         visibleToStudents: Boolean(input.visibleToStudents) && ownerActive,
       },
@@ -161,7 +190,15 @@ export const topicService = {
   async update(
     actor: { id: number; role: string },
     topicId: number,
-    input: { title?: string; description?: string; remarks?: string | null; groupQuota?: number; visibleToStudents?: boolean },
+    input: {
+      title?: string;
+      description?: string;
+      remarks?: string | null;
+      groupQuota?: number;
+      visibleToStudents?: boolean;
+      programme?: string;
+      course?: string;
+    },
   ) {
     if (actor.role === "teacher") await requireCollectionOpen();
     const existing = await prisma.topic.findFirst({
@@ -187,14 +224,29 @@ export const topicService = {
           "QUOTA_TOO_SMALL",
         );
       }
-      await quotaService.assertTeacherTopicQuota(existing.ownerId, groupQuota, existing.id, existing.groupQuota);
+      if (actor.role === "teacher") {
+        await quotaService.assertTeacherTopicQuota(existing.ownerId, groupQuota, existing.id, existing.groupQuota);
+      } else {
+        await quotaService.assertTeacherTopicQuotaIfYearSet(
+          existing.ownerId,
+          groupQuota,
+          existing.id,
+          existing.groupQuota,
+        );
+      }
     }
+    const audience =
+      input.programme === undefined && input.course === undefined
+        ? { programme: existing.programme, course: existing.course }
+        : await resolveTopicAudience(input.programme ?? existing.programme, input.course ?? existing.course);
     const topic = await prisma.topic.update({
       where: { id: topicId },
       data: {
         title,
         description,
         remarks: input.remarks === undefined ? existing.remarks : input.remarks?.trim() || null,
+        programme: audience.programme,
+        course: audience.course,
         groupQuota,
         visibleToStudents: input.visibleToStudents === undefined ? existing.visibleToStudents : Boolean(input.visibleToStudents),
       },
@@ -273,6 +325,8 @@ export const topicService = {
           remarks: row.remarks || undefined,
           groupQuota: row.groupquota ? Number(row.groupquota) : 1,
           visibleToStudents: ["show", "true", "1", "yes"].includes(visibleRaw),
+          programme: row.programme,
+          course: row.course || row.coursecode,
         });
         created += 1;
       } catch (error) {
@@ -285,9 +339,21 @@ export const topicService = {
 
   exportRows(topics: ReturnType<typeof shape>[]) {
     return {
-      headers: ["Title", "Professor", "Professor EID", "Group Quota", "Remaining Vacancy", "State", "Description"],
+      headers: [
+        "Title",
+        "Programme",
+        "Course",
+        "Professor",
+        "Professor EID",
+        "Group Quota",
+        "Remaining Vacancy",
+        "State",
+        "Description",
+      ],
       rows: topics.map((topic) => [
         topic.title,
+        topic.programme,
+        topic.course,
         topic.owner.name,
         topic.owner.eid,
         topic.groupQuota,

@@ -8,6 +8,7 @@ import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTabl
 import { Button, Input, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { normalizeLastName } from "@/lib/names";
+import { groupSizeLabel, type StudyProgramme } from "@/lib/programmes";
 import { useSession, type Me } from "@/lib/session";
 import type { ProjectGroup } from "@/lib/types";
 
@@ -15,20 +16,19 @@ type Person = { surname: string; givenNames: string; eid: string; studentId: str
 
 const emptyPerson = (): Person => ({ surname: "", givenNames: "", eid: "", studentId: "", email: "" });
 
-function sizeHint(course: string | null | undefined) {
-  if (course === "DSC6002") {
-    return "DSC6002 groups have exactly 5 students. Enter EID, SID, surname, given names, and email for every member, including yourself.";
-  }
-  if (course === "DSC6022") {
-    return "DSC6022 groups have 4 or 5 students. Enter EID, SID, surname, given names, and email for every member, including yourself.";
-  }
-  return "Your course must be DSC6002 or DSC6022 before you can form a group.";
+function programmeForStudent(programmes: StudyProgramme[], user: Me["user"] | undefined) {
+  if (!user) return undefined;
+  return (
+    programmes.find((row) => row.name === user.programme) ??
+    programmes.find((row) => row.courseCode === user.course)
+  );
 }
 
-function memberCountFor(course: string | null | undefined) {
-  if (course === "DSC6002") return 5;
-  if (course === "DSC6022") return 4;
-  return 0;
+function sizeHint(link: StudyProgramme | undefined) {
+  if (!link?.courseCode) {
+    return "Ask staff to set your programme’s course under Programme Management before you form a group.";
+  }
+  return `${link.courseCode} groups have ${groupSizeLabel(link)} students. Enter EID, SID, surname, given names, and email for every member, including yourself.`;
 }
 
 function personFromMe(user: Me["user"]): Person {
@@ -44,39 +44,44 @@ function personFromMe(user: Me["user"]): Person {
 export default function MyGroupPage() {
   const [group, setGroup] = useState<ProjectGroup | null>(null);
   const me = useSession();
+  const [programmes, setProgrammes] = useState<StudyProgramme[]>([]);
   const [name, setName] = useState("");
   const [memberCount, setMemberCount] = useState(5);
   const [members, setMembers] = useState<Person[]>(Array.from({ length: 5 }, emptyPerson));
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const link = programmeForStudent(programmes, me?.user);
 
   async function load() {
     const data = await api<{ group: ProjectGroup | null }>("/api/groups/mine");
     setGroup(data.group);
     if (!data.group && me?.user) {
-      const count = memberCountFor(me.user.course);
-      setMemberCount(count || 5);
+      const count = programmeForStudent(programmes, me.user)?.groupMin ?? 5;
+      setMemberCount(count);
       setMembers([
         personFromMe(me.user),
-        ...Array.from({ length: Math.max(0, (count || 5) - 1) }, emptyPerson),
+        ...Array.from({ length: Math.max(0, count - 1) }, emptyPerson),
       ]);
     }
   }
 
   useEffect(() => {
+    api<{ programmes: StudyProgramme[] }>("/api/programmes")
+      .then((data) => setProgrammes(data.programmes))
+      .catch(() => setProgrammes([]));
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load your group"));
   }, []);
 
   useEffect(() => {
-    if (group || !me?.user) return;
-    const count = me.user.course === "DSC6002" ? 5 : memberCountFor(me.user.course);
-    setMemberCount(count || 5);
+    if (group || !me?.user || !link) return;
+    const count = link.groupMin;
+    setMemberCount(count);
     setMembers((rows) => {
       if (rows[0]?.eid) return rows;
-      return [personFromMe(me.user), ...Array.from({ length: Math.max(0, (count || 5) - 1) }, emptyPerson)];
+      return [personFromMe(me.user), ...Array.from({ length: Math.max(0, count - 1) }, emptyPerson)];
     });
-  }, [me, group]);
+  }, [me, group, link]);
 
   function setMemberCountAndRows(next: number) {
     setMemberCount(next);
@@ -95,13 +100,16 @@ export default function MyGroupPage() {
   const leader = me && group && me.user.id === group.leader.id;
   const groupMembers = group?.members ?? [];
   const course = me?.user.course;
-  const canPickSize = course === "DSC6022";
+  const canPickSize = Boolean(link && link.groupMin !== link.groupMax);
+  const sizeOptions = link
+    ? Array.from({ length: link.groupMax - link.groupMin + 1 }, (_, i) => String(link.groupMin + i))
+    : [];
 
   return (
     <div className="max-w-5xl">
       <PageCrumb items={["My Group"]} />
       <h1 className="text-2xl font-semibold">My Group</h1>
-      <p className="mb-4 mt-1 text-sm text-slate-600">{sizeHint(course)}</p>
+      <p className="mb-4 mt-1 text-sm text-slate-600">{sizeHint(link)}</p>
       {message ? (
         <div className="mb-3">
           <StatusNote tone="ok">{message}</StatusNote>
@@ -233,10 +241,7 @@ export default function MyGroupPage() {
               <Select
                 value={String(memberCount)}
                 onChange={(value) => setMemberCountAndRows(Number(value))}
-                options={[
-                  { value: "4", label: "4" },
-                  { value: "5", label: "5" },
-                ]}
+                options={sizeOptions.map((value) => ({ value, label: value }))}
                 className="w-28"
               />
             </label>

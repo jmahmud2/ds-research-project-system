@@ -4,6 +4,8 @@ export type Topic = {
   title: string;
   description: string;
   remarks: string | null;
+  programme: string;
+  course: string;
   groupQuota: number;
   visibleToStudents: boolean;
   acceptedCount: number;
@@ -51,6 +53,8 @@ export type Application = {
     description: string;
     remarks?: string | null;
     groupQuota?: number;
+    programme?: string;
+    course?: string;
     owner: { id: number; eid: string; name: string; department: string };
   };
 };

@@ -17,7 +17,7 @@ Staff set the academic year and enable allocation rounds (Capstone-style). Profe
 - Ending the session clears the round schedule and resets every professor’s allocated quota to 0. Archiving the term then stores accepted groups, removes students and groups, and keeps topics.
 - Login is EID. Default password is EID (staff and professors) or Student ID (students). Names are LAST First. No password complexity rule.
 - Staff, professor (`teacher` in the database), and student roles. Staff can view the other screens.
-- User Management, programmes (MSDS, MSAIFS), courses (DSC6002, DSC6022), participating departments, email templates and log, user manuals, and forgot password are included.
+- User Management, Programme Management (name, course code, and group size), participating departments, email templates and log, user manuals, and forgot password are included.
 
 ## Stack
 

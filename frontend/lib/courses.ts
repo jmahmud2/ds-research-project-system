@@ -1,4 +1,4 @@
-/** Research-project course codes from Course Management. Independent of programme names. */
+/** Research-project course codes from Programme Management. */
 export type StudyCourse = {
   id: number;
   code: string;

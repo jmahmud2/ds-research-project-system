@@ -61,13 +61,26 @@ export const quotaService = {
     teacherId: number,
     options?: { excludeTopicId?: number; currentQuota?: number },
   ): Promise<QuotaBudget> {
-    const year = await currentAcademicYear();
+    const year = parseAcademicYear((await prisma.setting.findUnique({ where: { key: YEAR_KEY } }))?.value);
+    const { used, topicCount } = await usedByTeacher(teacherId);
+    if (!year) {
+      const currentQuota = options?.currentQuota ?? 0;
+      return {
+        yearLabel: "",
+        allocated: 0,
+        used,
+        remaining: 0,
+        topicCount,
+        overAllocated: false,
+        maxForProject: Math.max(currentQuota, 1),
+        status: "active",
+      };
+    }
     const quota = await prisma.teacherQuota.findUnique({
       where: { academicYear_teacherId: { academicYear: year, teacherId } },
     });
     const allocated = quota?.allocated ?? 0;
     const status = quota?.status ?? "active";
-    const { used, topicCount } = await usedByTeacher(teacherId);
     const usedOthers = options?.excludeTopicId ? (await usedByTeacher(teacherId, options.excludeTopicId)).used : used;
     const currentQuota = options?.currentQuota ?? 0;
     return {
@@ -155,6 +168,18 @@ export const quotaService = {
         "TEACHER_QUOTA_EXCEEDED",
       );
     }
+  },
+
+  /** Staff may add topics before an academic year exists. Professors still need Stage Management. */
+  async assertTeacherTopicQuotaIfYearSet(
+    teacherId: number,
+    nextQuota: number,
+    excludeTopicId?: number,
+    currentQuota = 0,
+  ) {
+    const year = parseAcademicYear((await prisma.setting.findUnique({ where: { key: YEAR_KEY } }))?.value);
+    if (!year) return;
+    await this.assertTeacherTopicQuota(teacherId, nextQuota, excludeTopicId, currentQuota);
   },
 
   async remainingAcceptSlots(teacherId: number) {

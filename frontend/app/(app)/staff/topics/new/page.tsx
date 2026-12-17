@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";
 import { QuotaCallout } from "@/components/QuotaCallout";
+import { TopicAudienceFields } from "@/components/TopicAudienceFields";
 import { Button, Input, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { teacherDisplayName } from "@/lib/names";
@@ -22,6 +23,8 @@ export default function StaffNewTopicPage() {
     remarks: "",
     groupQuota: "1",
     visibleToStudents: false,
+    programme: "",
+    course: "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,8 +54,9 @@ export default function StaffNewTopicPage() {
       <PageCrumb items={[{ href: "/staff/topics", label: "Topic Management" }, "Add New Topic"]} />
       <h1 className="text-2xl font-semibold">Add New Topic</h1>
       <p className="mb-3 mt-1 text-sm text-slate-600">
-        Choose the professor who owns the topic, then set the title, description, group quota, and whether students can
-        see it.
+        Choose the professor who owns the topic, then set the programme, course, title, description, group quota, and
+        whether students can see it. You can add a topic at any time, even when the topic-entry stage is closed.
+        Students only see topics for their own programme.
       </p>
       {budget ? (
         <div className="mb-6">
@@ -77,6 +81,8 @@ export default function StaffNewTopicPage() {
                 remarks: form.remarks.trim() || undefined,
                 groupQuota: Number(form.groupQuota),
                 visibleToStudents: form.visibleToStudents,
+                programme: form.programme,
+                course: form.course,
               }),
             });
             router.push("/staff/topics");
@@ -103,6 +109,11 @@ export default function StaffNewTopicPage() {
             ))}
           </select>
         </label>
+        <TopicAudienceFields
+          programme={form.programme}
+          course={form.course}
+          onChange={(next) => setForm({ ...form, ...next })}
+        />
         <label className="block">
           <span className="mb-1 block text-sm text-slate-700">Title:</span>
           <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />

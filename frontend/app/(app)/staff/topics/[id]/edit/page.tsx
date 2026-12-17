@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";
 import { QuotaCallout } from "@/components/QuotaCallout";
+import { TopicAudienceFields } from "@/components/TopicAudienceFields";
 import { Button, Input, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { quotaHint, TOPIC_QUOTA_HELP, type QuotaBudget } from "@/lib/quotas";
@@ -20,6 +21,8 @@ export default function StaffEditTopicPage() {
     remarks: "",
     groupQuota: "1",
     visibleToStudents: false,
+    programme: "",
+    course: "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,6 +40,8 @@ export default function StaffEditTopicPage() {
           remarks: data.topic.remarks ?? "",
           groupQuota: String(data.topic.groupQuota),
           visibleToStudents: data.topic.visibleToStudents,
+          programme: data.topic.programme,
+          course: data.topic.course,
         });
         setLoaded(true);
         api<QuotaBudget>(`/api/quotas?eid=${encodeURIComponent(data.topic.owner.eid)}&topicId=${data.topic.id}`)
@@ -54,7 +59,8 @@ export default function StaffEditTopicPage() {
       <PageCrumb items={[{ href: "/staff/topics", label: "Topic Management" }, "Edit Topic"]} />
       <h1 className="text-2xl font-semibold">Edit Topic</h1>
       <p className="mb-3 mt-1 text-sm text-slate-600">
-        Edit the topic details. The professor who owns this topic does not change.
+        Edit the topic details. The professor who owns this topic does not change. Programme and course decide which
+        students can apply (MSDS or MSAIFS).
       </p>
       {budget ? (
         <div className="mb-6">
@@ -78,6 +84,8 @@ export default function StaffEditTopicPage() {
                 remarks: form.remarks.trim() || null,
                 groupQuota: Number(form.groupQuota),
                 visibleToStudents: form.visibleToStudents,
+                programme: form.programme,
+                course: form.course,
               }),
             });
             router.push("/staff/topics");
@@ -91,6 +99,11 @@ export default function StaffEditTopicPage() {
         <p className="text-sm text-slate-700">
           Professor: <span className="font-medium">{ownerName}</span>
         </p>
+        <TopicAudienceFields
+          programme={form.programme}
+          course={form.course}
+          onChange={(next) => setForm({ ...form, ...next })}
+        />
         <label className="block">
           <span className="mb-1 block text-sm text-slate-700">Title:</span>
           <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />

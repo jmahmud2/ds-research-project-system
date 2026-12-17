@@ -1,4 +1,4 @@
-/** Staff Course Management: research-project course codes, independent of programme names. */
+/** Course codes used by Programme Management. Staff edit them on that page, not here. */
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { courseService } from "../services/courseService.js";

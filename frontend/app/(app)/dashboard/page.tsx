@@ -7,12 +7,11 @@ import { Button } from "@/components/ui";
 import { useSession } from "@/lib/session";
 
 const STAFF = [
-  ["User Management", "Add staff, professors, and students. Students need a programme and a course (DSC6002 or DSC6022).", "Go to User Management", "/staff/users"],
-  ["Programme Management", "Master’s programme names. This system starts with MSDS and MSAIFS.", "Go to Programme Management", "/staff/programmes"],
-  ["Course Management", "Course codes. This system starts with DSC6002 and DSC6022.", "Go to Course Management", "/staff/courses"],
+  ["User Management", "Add staff, professors, and students. Students need a programme and its locked course.", "Go to User Management", "/staff/users"],
+  ["Programme Management", "Programme name, course code, and group size on one page. Change a course code here.", "Go to Programme Management", "/staff/programmes"],
   ["Stage Management", "Set the academic year. Enable and start allocation rounds (topic entry in round 1 only). End the session to reset quotas for the semester.", "Go to Stage Management", "/staff/stages"],
   ["Supervision Quota", "Allocate how many groups each professor may supervise this term (reset to 0 when the session ends), and mark professors Active or Inactive.", "Go to Supervision Quota", "/staff/quotas"],
-  ["Topic Management", "Add, upload, show, or hide faculty topics for the current term.", "Go to Topic Management", "/staff/topics"],
+  ["Topic Management", "Add, upload, show, or hide faculty topics at any time. Each topic is for one programme.", "Go to Topic Management", "/staff/topics"],
   ["Applications", "Every group application this term.", "Go to Applications", "/staff/applications"],
   ["Accepted Groups", "Groups a supervisor accepted. Enter official group numbers, email results, download the list, and place leftover students.", "Go to Accepted Groups", "/staff/accepted"],
   ["Academic Year", "View archived student projects by academic year. Sem B and Summer share one year. Upload a previous year if needed.", "Go to Academic Year", "/staff/archives"],
@@ -22,16 +21,16 @@ const STAFF = [
 ];
 
 const TEACHER = [
-  ["Topic Management", "Add or edit your research project topics.", "Go to Topic Management", "/teacher/topics"],
+  ["Topic Management", "Add or edit your research project topics. Mark each as MSDS or MSAIFS.", "Go to Topic Management", "/teacher/topics"],
   ["Select Groups", "Accept or reject group applications. Students are emailed after this stage’s end date.", "Go to Select Groups", "/teacher/inbox"],
   ["Rejected Groups", "Review applications you rejected. Reaccept if you rejected a group by mistake.", "Go to Rejected Groups", "/teacher/rejected"],
   ["Accepted Groups", "See groups you have confirmed. Reject if you accepted a group by mistake.", "Go to Accepted Groups", "/teacher/accepted"],
 ];
 
 const STUDENT = [
-  ["My Group", "The leader enters every member’s EID, SID, surname, given names, and email. Members then accept the invitation. DSC6002 is exactly 5. DSC6022 is 4 or 5.", "Go to My Group", "/student/group"],
+  ["My Group", "The leader enters every member’s EID, SID, surname, given names, and email. Members then accept the invitation. Group size follows your programme.", "Go to My Group", "/student/group"],
   ["Invitations", "Accept or decline invitations to join a group.", "Go to Invitations", "/student/invites"],
-  ["Topics", "Browse visible topics (title, supervisor, remaining vacancy). Select a row to read the description and apply.", "Go to Topics", "/student/topics"],
+  ["Topics", "Browse topics for your programme only (MSDS or MSAIFS). Select a row to read the description and apply.", "Go to Topics", "/student/topics"],
   ["Apply", "The leader chooses one topic this round, reads the description, then applies. Unaccepted groups wait for the next round.", "Go to Apply", "/student/apply"],
   ["My Applications", "See the group’s applications. The leader can withdraw a waiting one.", "Go to My Applications", "/student/applications"],
 ];

@@ -413,7 +413,7 @@ Do not run SMTP tests against the live relay unless asked.
 
 ## 11. After it is up (staff in the UI)
 
-1. Programme Management / Course Management — add **MSDS**, **MSAIFS**, **DSC6002**, and **DSC6022** (migrate does not seed them; do not run `seed-demo.ts`)  
+1. Programme Management — add **MSDS** with **DSC6002** and **MSAIFS** with **DSC6022** if they are missing (migrate does not seed them; do not run `seed-demo.ts`)  
 2. Stage Management — set the academic year, Enable / Start round 1  
 3. User Management (professors, students, other staff)  
 4. Supervision Quota — every **Active** professor needs allocated seats > 0 before round 1 can start  

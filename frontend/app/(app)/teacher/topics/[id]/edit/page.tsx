@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";
 import { QuotaCallout } from "@/components/QuotaCallout";
+import { TopicAudienceFields } from "@/components/TopicAudienceFields";
 import { Button, Input, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { quotaHint, TOPIC_QUOTA_HELP, type QuotaBudget } from "@/lib/quotas";
@@ -18,6 +19,8 @@ export default function TeacherEditTopicPage() {
     remarks: "",
     groupQuota: "1",
     visibleToStudents: false,
+    programme: "",
+    course: "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,6 +37,8 @@ export default function TeacherEditTopicPage() {
           remarks: data.topic.remarks ?? "",
           groupQuota: String(data.topic.groupQuota),
           visibleToStudents: data.topic.visibleToStudents,
+          programme: data.topic.programme,
+          course: data.topic.course,
         });
         setLoaded(true);
         api<QuotaBudget>(`/api/quotas/me?topicId=${data.topic.id}`)
@@ -75,6 +80,8 @@ export default function TeacherEditTopicPage() {
                 remarks: form.remarks.trim() || null,
                 groupQuota: Number(form.groupQuota),
                 visibleToStudents: form.visibleToStudents,
+                programme: form.programme,
+                course: form.course,
               }),
             });
             router.push("/teacher/topics");
@@ -85,6 +92,11 @@ export default function TeacherEditTopicPage() {
           }
         }}
       >
+        <TopicAudienceFields
+          programme={form.programme}
+          course={form.course}
+          onChange={(next) => setForm({ ...form, ...next })}
+        />
         <label className="block">
           <span className="mb-1 block text-sm text-slate-700">Title:</span>
           <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />

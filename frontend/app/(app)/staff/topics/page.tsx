@@ -12,7 +12,7 @@ import { formatAcademicYear } from "@/lib/academicYear";
 import { api } from "@/lib/api";
 import type { Topic } from "@/lib/types";
 
-type SortKey = "title" | "supervisor" | "quota" | "vacancy" | "state";
+type SortKey = "title" | "programme" | "course" | "supervisor" | "quota" | "vacancy" | "state";
 
 export default function StaffTopicsPage() {
   const router = useRouter();
@@ -45,6 +45,8 @@ export default function StaffTopicsPage() {
       ? rows.filter(
           (row) =>
             row.title.toLowerCase().includes(q) ||
+            row.programme.toLowerCase().includes(q) ||
+            row.course.toLowerCase().includes(q) ||
             row.owner.name.toLowerCase().includes(q) ||
             row.owner.eid.toLowerCase().includes(q),
         )
@@ -53,6 +55,8 @@ export default function StaffTopicsPage() {
     list.sort((a, b) => {
       const values: Record<SortKey, string | number> = {
         title: a.title.toLowerCase(),
+        programme: a.programme.toLowerCase(),
+        course: a.course.toLowerCase(),
         supervisor: a.owner.name.toLowerCase(),
         quota: a.groupQuota,
         vacancy: a.spotsLeft,
@@ -60,6 +64,8 @@ export default function StaffTopicsPage() {
       };
       const other: Record<SortKey, string | number> = {
         title: b.title.toLowerCase(),
+        programme: b.programme.toLowerCase(),
+        course: b.course.toLowerCase(),
         supervisor: b.owner.name.toLowerCase(),
         quota: b.groupQuota,
         vacancy: b.spotsLeft,
@@ -94,6 +100,8 @@ export default function StaffTopicsPage() {
 
   const columns: { key: SortKey; header: string; className: string }[] = [
     { key: "title", header: "Topic Title", className: "min-w-[16rem]" },
+    { key: "programme", header: "Programme", className: "whitespace-nowrap" },
+    { key: "course", header: "Course", className: "whitespace-nowrap" },
     { key: "supervisor", header: "Supervisor", className: "whitespace-nowrap" },
     { key: "quota", header: "Group Quota", className: "whitespace-nowrap text-center" },
     { key: "vacancy", header: "Remaining Vacancy", className: "whitespace-nowrap text-center" },
@@ -105,8 +113,10 @@ export default function StaffTopicsPage() {
       <h1 className="text-2xl font-semibold">Topic Management</h1>
       <p className="mb-4 mt-1 text-sm text-slate-600">
         {termLabel ? `Current academic year: ${termLabel}. ` : ""}
-        On this page, you can determine which topics are visible to students. Adding a topic does not remove existing
-        ones; they belong to the current term only.
+        On this page, you can determine which topics are visible to students. Each topic is for one programme and
+        its locked course. Students only see topics for their own programme. Staff can add or upload topics at any
+        time, even when the topic-entry stage is closed. Adding a topic does not remove existing ones; they belong to
+        the current term only.
       </p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SelectVisibleButton
@@ -191,7 +201,7 @@ export default function StaffTopicsPage() {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td className="px-3 py-8 text-center text-slate-500" colSpan={7}>
+                <td className="px-3 py-8 text-center text-slate-500" colSpan={9}>
                   No data available in table
                 </td>
               </tr>
@@ -210,6 +220,8 @@ export default function StaffTopicsPage() {
                     />
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">{topic.title}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{topic.programme || "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{topic.course || "—"}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{topic.owner.name}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-center">{topic.groupQuota}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-center">{topic.spotsLeft}</td>

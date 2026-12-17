@@ -31,7 +31,7 @@ export default function StudentTopicsPage() {
       <h1 className="text-2xl font-semibold">Choose topic</h1>
       <p className="mb-4 mt-1 text-sm text-slate-600">
         {open
-          ? "Only visible topics with remaining vacancy are shown. Your group may apply to one topic in this round. Select a row to read the description."
+          ? "Only topics for your programme (MSDS or MSAIFS) with remaining vacancy are shown. Your group may apply to one topic in this round. Select a row to read the description."
           : "Applications are closed, so topics are hidden. You can still open My Applications."}
       </p>
       <div className="mt-3">

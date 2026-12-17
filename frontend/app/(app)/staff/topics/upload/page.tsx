@@ -8,9 +8,9 @@ import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { withBasePath } from "@/lib/basePath";
 
-const SAMPLE_CSV = `ownereid,title,description,groupquota,remarks,visible
-jmahmud,Hospital wait-time prediction,"Build a one-semester model of emergency-department wait times from public hospital statistics.",1,Groups should be comfortable with Python,hide
-jmahmud,Topic models for course feedback,"Compare simple topic models on anonymised course comments.",1,,show
+const SAMPLE_CSV = `ownereid,programme,course,title,description,groupquota,remarks,visible
+jmahmud,MSDS,DSC6002,Hospital wait-time prediction,"Build a one-semester model of emergency-department wait times from public hospital statistics.",1,Groups should be comfortable with Python,hide
+jmahmud,MSAIFS,DSC6022,Topic models for course feedback,"Compare simple topic models on anonymised course comments.",1,,show
 `;
 
 export default function UploadTopicsPage() {
@@ -70,8 +70,9 @@ export default function UploadTopicsPage() {
       <h1 className="text-2xl font-semibold">Upload Topics</h1>
       <p className="mb-5 mt-1 text-sm text-slate-600">
         This page empowers you to import multiple topics into the system using a CSV file. For your convenience, a
-        sample file can be downloaded by clicking the link provided. Owner EID must belong to a professor. Visible may
-        be show or hide.
+        sample file can be downloaded by clicking the link provided. Owner EID must belong to a professor. Programme and
+        course are required and must match Programme Management. Visible may be show or hide. Staff can import topics at
+        any time, even when the topic-entry stage is closed.
       </p>
       <FileDropZone file={file} onFile={assignFile} busy={busy} />
       <div className="mt-4 flex flex-wrap gap-2">

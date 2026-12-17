@@ -1,13 +1,13 @@
 "use client";
 
-/** Edit one account. Programme and course are independent dropdowns from the staff catalogs. */
+/** Edit one account. Programme and course stay locked to the Programme Management pair. */
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";
 import { Button, Input, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import type { StudyCourse } from "@/lib/courses";
 import type { StudyProgramme } from "@/lib/programmes";
+import { syncProgrammeCourse } from "@/lib/programmeCourse";
 
 type User = {
   id: number;
@@ -29,16 +29,12 @@ export default function EditUserPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [programmes, setProgrammes] = useState<StudyProgramme[]>([]);
-  const [courses, setCourses] = useState<StudyCourse[]>([]);
 
   useEffect(() => {
     api<{ user: User }>(`/api/users/${params.id}`).then((data) => setUser(data.user));
     api<{ programmes: StudyProgramme[] }>("/api/programmes")
       .then((data) => setProgrammes(data.programmes))
       .catch(() => setProgrammes([]));
-    api<{ courses: StudyCourse[] }>("/api/courses")
-      .then((data) => setCourses(data.courses))
-      .catch(() => setCourses([]));
   }, [params.id]);
 
   if (!user) return <p className="text-slate-500">Loading…</p>;
@@ -121,7 +117,18 @@ export default function EditUserPage() {
                 ...user,
                 role,
                 programme: role === "student" ? user.programme ?? programmes[0]?.name ?? null : null,
-                course: role === "student" ? user.course ?? courses[0]?.code ?? null : null,
+                course:
+                  role === "student"
+                    ? syncProgrammeCourse(
+                        "programme",
+                        user.programme ?? programmes[0]?.name ?? "",
+                        {
+                          programme: user.programme ?? "",
+                          course: user.course ?? "",
+                        },
+                        programmes,
+                      ).course
+                    : null,
               })
             }
             options={[
@@ -137,17 +144,30 @@ export default function EditUserPage() {
               <span className="mb-1 block">Programme</span>
               <Select
                 value={user.programme ?? programmes[0]?.name ?? ""}
-                onChange={(programme) => setUser({ ...user, programme })}
-                options={programmes.map((row) => ({ value: row.name, label: row.name }))}
+                onChange={(programme) =>
+                  setUser({
+                    ...user,
+                    ...syncProgrammeCourse(
+                      "programme",
+                      programme,
+                      {
+                        programme: user.programme ?? "",
+                        course: user.course ?? "",
+                      },
+                      programmes,
+                    ),
+                  })
+                }
+                options={programmes.map((row) => ({
+                  value: row.name,
+                  label: row.name,
+                }))}
               />
             </label>
             <label className="block text-sm">
               <span className="mb-1 block">Course</span>
-              <Select
-                value={user.course ?? courses[0]?.code ?? ""}
-                onChange={(course) => setUser({ ...user, course })}
-                options={courses.map((row) => ({ value: row.code, label: row.code }))}
-              />
+              <Input value={user.course ?? ""} disabled className="bg-slate-100 text-slate-600" />
+              <span className="mt-1 block text-xs text-slate-500">Filled from Programme Management.</span>
             </label>
           </>
         ) : null}

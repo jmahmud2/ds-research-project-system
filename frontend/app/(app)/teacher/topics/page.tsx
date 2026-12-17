@@ -14,7 +14,7 @@ import { api, ApiError } from "@/lib/api";
 import type { QuotaBudget } from "@/lib/quotas";
 import type { Topic } from "@/lib/types";
 
-type SortKey = "title" | "quota" | "vacancy" | "state";
+type SortKey = "title" | "programme" | "course" | "quota" | "vacancy" | "state";
 
 export default function TeacherTopicsPage() {
   const router = useRouter();
@@ -45,17 +45,28 @@ export default function TeacherTopicsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q ? rows.filter((row) => row.title.toLowerCase().includes(q)) : [...rows];
+    const list = q
+      ? rows.filter(
+          (row) =>
+            row.title.toLowerCase().includes(q) ||
+            row.programme.toLowerCase().includes(q) ||
+            row.course.toLowerCase().includes(q),
+        )
+      : [...rows];
     const dir = order === "asc" ? 1 : -1;
     list.sort((a, b) => {
       const values: Record<SortKey, string | number> = {
         title: a.title.toLowerCase(),
+        programme: a.programme.toLowerCase(),
+        course: a.course.toLowerCase(),
         quota: a.groupQuota,
         vacancy: a.spotsLeft,
         state: a.visibleToStudents ? 1 : 0,
       };
       const other: Record<SortKey, string | number> = {
         title: b.title.toLowerCase(),
+        programme: b.programme.toLowerCase(),
+        course: b.course.toLowerCase(),
         quota: b.groupQuota,
         vacancy: b.spotsLeft,
         state: b.visibleToStudents ? 1 : 0,
@@ -86,6 +97,8 @@ export default function TeacherTopicsPage() {
 
   const columns: { key: SortKey; header: string; className: string }[] = [
     { key: "title", header: "Topic Title", className: "min-w-[16rem]" },
+    { key: "programme", header: "Programme", className: "whitespace-nowrap" },
+    { key: "course", header: "Course", className: "whitespace-nowrap" },
     { key: "quota", header: "Group Quota", className: "whitespace-nowrap text-center" },
     { key: "vacancy", header: "Remaining Vacancy", className: "whitespace-nowrap text-center" },
     { key: "state", header: "State", className: "whitespace-nowrap" },
@@ -95,7 +108,8 @@ export default function TeacherTopicsPage() {
     <div>
       <h1 className="text-2xl font-semibold">Topic Management</h1>
       <p className="mb-4 mt-1 text-sm text-slate-600">
-        Add and manage your research project topics. New topics can be added while the topic-entry stage is open.
+        Add and manage your research project topics. Each topic is for one programme and its locked course. Students
+        only see topics for their own programme. New topics can be added while the topic-entry stage is open.
       </p>
       {budget ? (
         <div className="mb-3">
@@ -190,7 +204,7 @@ export default function TeacherTopicsPage() {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td className="px-3 py-8 text-center text-slate-500" colSpan={6}>
+                <td className="px-3 py-8 text-center text-slate-500" colSpan={8}>
                   No data available in table
                 </td>
               </tr>
@@ -209,6 +223,8 @@ export default function TeacherTopicsPage() {
                     />
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">{row.title}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{row.programme || "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5">{row.course || "—"}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-center">{row.groupQuota}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-center">{row.spotsLeft}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">{row.visibleToStudents ? "Show" : "Hide"}</td>

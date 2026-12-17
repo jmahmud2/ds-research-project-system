@@ -1,20 +1,30 @@
 import { AppError } from "./errors.js";
+import { loadProgrammeLinks } from "./programmeCourse.js";
 
-/** DSC6002 is exactly 5. DSC6022 is 4 or 5. Other course codes cannot form a group. */
-export function groupBounds(course: string): { min: number; max: number } {
+/** Group size comes from Programme Management for the course locked to that programme. */
+export async function groupBounds(course: string): Promise<{ min: number; max: number }> {
   const code = course.trim().toUpperCase();
-  if (code === "DSC6002") return { min: 5, max: 5 };
-  if (code === "DSC6022") return { min: 4, max: 5 };
-  throw new AppError(
-    400,
-    "Groups can be formed for DSC6002 (exactly 5 students) or DSC6022 (4 or 5 students).",
-    "COURSE_GROUP_SIZE",
-  );
+  const links = await loadProgrammeLinks();
+  const row = links.find((item) => item.courseCode.toUpperCase() === code);
+  if (!row) {
+    throw new AppError(
+      400,
+      "Groups can be formed only for a course that is assigned to a programme under Programme Management.",
+      "COURSE_GROUP_SIZE",
+    );
+  }
+  return { min: row.groupMin, max: row.groupMax };
 }
 
-export function groupSizeHint(course: string) {
+export async function groupSizeHint(course: string) {
   const code = course.trim().toUpperCase();
-  if (code === "DSC6002") return "DSC6002 groups have exactly 5 students.";
-  if (code === "DSC6022") return "DSC6022 groups have 4 or 5 students.";
-  return "Set the student’s course to DSC6002 or DSC6022 before they form a group.";
+  const links = await loadProgrammeLinks();
+  const row = links.find((item) => item.courseCode.toUpperCase() === code);
+  if (!row) {
+    return "Ask staff to set your programme’s course under Programme Management before you form a group.";
+  }
+  if (row.groupMin === row.groupMax) {
+    return `${row.courseCode} groups have exactly ${row.groupMin} students.`;
+  }
+  return `${row.courseCode} groups have ${row.groupMin} to ${row.groupMax} students.`;
 }

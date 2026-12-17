@@ -1,13 +1,14 @@
 /**
  * Leader-led project groups. The leader types every member’s EID, SID, surname, given names, and email
- * (including their own). Those fields must match User Management. DSC6002 is exactly 5 students.
- * DSC6022 is 4 or 5. Everyone must be a student on the same course, not already in another live group,
+ * (including their own). Those fields must match User Management. Group size is set on Programme Management.
+ * Everyone must be a student on the same course, not already in another live group,
  * and not already accepted on a topic. Other members receive an invitation; the leader may apply
  * only after every member has accepted.
  */
 import { prisma } from "../database/index.js";
 import { AppError } from "../utils/errors.js";
 import { groupBounds } from "../utils/groups.js";
+import { assertProgrammeCoursePair } from "../utils/programmeCourse.js";
 import { normalizeLastName, personDisplayName } from "../utils/names.js";
 import { TemplateName } from "../utils/templateNames.js";
 import { notifyUser } from "./notify.js";
@@ -233,7 +234,8 @@ export const groupService = {
     if (!leader.course || !leader.programme) {
       throw new AppError(400, "Your programme and course are not set. Ask staff to record them.", "NO_COURSE");
     }
-    const bounds = groupBounds(leader.course);
+    await assertProgrammeCoursePair(leader.programme, leader.course);
+    const bounds = await groupBounds(leader.course);
     const name = input.name.trim();
     if (!name) throw new AppError(400, "Enter a group name.", "NAME_REQUIRED");
     const people = input.members.map((row) => ({
@@ -274,6 +276,13 @@ export const groupService = {
       assertPersonMatches(person, user, label);
       if ((user.course ?? "").toUpperCase() !== leader.course.toUpperCase()) {
         throw new AppError(400, `${user.eid} is not on ${leader.course}. Every member must take the same course.`, "COURSE_MISMATCH");
+      }
+      if ((user.programme ?? "").trim() !== leader.programme.trim()) {
+        throw new AppError(
+          400,
+          `${user.eid} is not on ${leader.programme}. Every member must be on the same programme.`,
+          "PROGRAMME_MISMATCH",
+        );
       }
       const membership = await prisma.groupMember.findUnique({ where: { userId: user.id } });
       if (membership) {

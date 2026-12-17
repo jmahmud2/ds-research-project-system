@@ -1,6 +1,6 @@
 /**
  * User Management: create, import, update, and delete staff, professors, and students.
- * Students store a programme name and a course code (DSC6002 or DSC6022).
+ * Students store a programme name and a course code locked together on Programme Management.
  * Default password is SID for students and EID for staff/professors. No complexity rules.
  */
 import type { Prisma, Role } from "@prisma/client";
@@ -10,6 +10,7 @@ import { logger } from "../utils/logger.js";
 import { fillPlaceholders, sendDirectMail, sendTemplatedMail, systemLink } from "../utils/mail.js";
 import type { MailComposeOptions } from "../utils/mailCompose.js";
 import { normalizeLastName, personDisplayName, teacherDisplayName } from "../utils/names.js";
+import { assertProgrammeCoursePair, fillProgrammeCourse } from "../utils/programmeCourse.js";
 import { courseService } from "./courseService.js";
 import { programmeService } from "./programmeService.js";
 import { defaultPasswordFor, hashPassword } from "../utils/password.js";
@@ -98,6 +99,14 @@ function userMailParams(user: {
     system_link: systemLink(),
     link: systemLink(),
   };
+}
+
+async function resolveStudentAudience(programmeRaw?: string | null, courseRaw?: string | null) {
+  const filled = await fillProgrammeCourse(programmeRaw ?? "", courseRaw ?? "");
+  await assertProgrammeCoursePair(filled.programme, filled.course);
+  const programme = await programmeService.resolve(filled.programme);
+  const course = await courseService.resolve(filled.course);
+  return { programme: programme.name, course: course.code };
 }
 
 export const userService = {
@@ -194,8 +203,9 @@ export const userService = {
     if (input.role === "student" && !input.studentId?.trim()) {
       throw new AppError(400, "Student ID is required. It is the student’s default password.", "SID_REQUIRED");
     }
-    const programme = input.role === "student" ? await programmeService.resolve(input.programme) : null;
-    const course = input.role === "student" ? await courseService.resolve(input.course) : null;
+    const audience = input.role === "student" ? await resolveStudentAudience(input.programme, input.course) : null;
+    const programme = audience?.programme ?? null;
+    const course = audience?.course ?? null;
     const password = input.password?.trim() || defaultPasswordFor(input.role, eid, input.studentId);
     const user = await prisma.user.create({
       data: {
@@ -206,8 +216,8 @@ export const userService = {
         lastName: normalizeLastName(input.lastName),
         role: input.role,
         department: departmentForRole(input.role),
-        programme: programme?.name ?? null,
-        course: course?.code ?? null,
+        programme,
+        course,
         passwordHash: await hashPassword(password),
       },
     });
@@ -301,14 +311,15 @@ export const userService = {
         throw new AppError(400, "Student ID is required. It is the student’s default password.", "SID_REQUIRED");
       }
     }
-    const programme =
+    const audience =
       nextRole === "student"
-        ? await programmeService.resolve(input.programme === undefined ? existing.programme : input.programme)
+        ? await resolveStudentAudience(
+            input.programme === undefined ? existing.programme : input.programme,
+            input.course === undefined ? existing.course : input.course,
+          )
         : null;
-    const course =
-      nextRole === "student"
-        ? await courseService.resolve(input.course === undefined ? existing.course : input.course)
-        : null;
+    const programme = audience?.programme ?? null;
+    const course = audience?.course ?? null;
     const password = input.password?.trim();
     const user = await prisma.user.update({
       where: { id },
@@ -319,8 +330,8 @@ export const userService = {
         studentId: input.studentId === undefined ? undefined : input.studentId?.trim() || null,
         role: nextRole,
         department: departmentForRole(nextRole),
-        programme: programme?.name ?? null,
-        course: course?.code ?? null,
+        programme,
+        course,
         ...(password
           ? { passwordHash: await hashPassword(password), mustChangePassword: false }
           : {}),

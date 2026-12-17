@@ -18,7 +18,6 @@ const NAV = {
     ["Dashboard", "/dashboard"],
     ["User Management", "/staff/users"],
     ["Programme Management", "/staff/programmes"],
-    ["Course Management", "/staff/courses"],
     ["Stage Management", "/staff/stages"],
     ["Supervision Quota", "/staff/quotas"],
     ["Topic Management", "/staff/topics"],

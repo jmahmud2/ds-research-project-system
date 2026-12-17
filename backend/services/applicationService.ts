@@ -13,6 +13,7 @@ import { TemplateName } from "../utils/templateNames.js";
 import { membersText, shapeGroup } from "./groupService.js";
 import { notifyUser } from "./notify.js";
 import { wasRejectedFromTopic } from "../utils/quota.js";
+import { sameTopicAudience, wrongProgrammeMessage } from "../utils/topicAudience.js";
 import { quotaService } from "./quotaService.js";
 import { settingsService } from "./settingsService.js";
 
@@ -56,6 +57,8 @@ export function shapeApplication(row: AppRow) {
       description: row.topic.description,
       remarks: row.topic.remarks,
       groupQuota: row.topic.groupQuota,
+      programme: row.topic.programme,
+      course: row.topic.course,
       owner: {
         id: row.topic.owner.id,
         eid: row.topic.owner.eid,
@@ -244,6 +247,9 @@ export const applicationService = {
     if (!topic || !topic.visibleToStudents) {
       throw new AppError(400, "That topic is not open for applications.", "TOPIC_HIDDEN");
     }
+    if (!sameTopicAudience(topic, group)) {
+      throw new AppError(400, await wrongProgrammeMessage(), "WRONG_PROGRAMME");
+    }
     const taken = await prisma.application.count({
       where: { topicId, status: { in: ["accepted", "pending"] } },
     });
@@ -339,6 +345,9 @@ export const applicationService = {
     if (placed) throw new AppError(400, "This group is already placed.", "ALREADY_PLACED");
     const topic = await prisma.topic.findUnique({ where: { id: topicId } });
     if (!topic) throw new AppError(404, "Topic not found.", "NOT_FOUND");
+    if (!sameTopicAudience(topic, group)) {
+      throw new AppError(400, await wrongProgrammeMessage(), "WRONG_PROGRAMME");
+    }
     await quotaService.assertCanAcceptGroup(topic.ownerId);
 
     const same = await prisma.application.findFirst({

@@ -12,8 +12,8 @@ import { Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { appBasePath } from "@/lib/basePath";
 import { personDisplayName, roleLabel } from "@/lib/names";
-import type { StudyCourse } from "@/lib/courses";
 import type { StudyProgramme } from "@/lib/programmes";
+import { courseForProgramme, syncProgrammeCourse } from "@/lib/programmeCourse";
 import { fillTemplate } from "@/lib/templateParams";
 
 type User = {
@@ -118,7 +118,6 @@ export default function UsersPage() {
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [programmes, setProgrammes] = useState<StudyProgramme[]>([]);
-  const [courses, setCourses] = useState<StudyCourse[]>([]);
 
   function resetMailPanel() {
     setMail({ subject: "", body: "" });
@@ -174,9 +173,6 @@ export default function UsersPage() {
     api<{ programmes: StudyProgramme[] }>("/api/programmes")
       .then((data) => setProgrammes(data.programmes))
       .catch(() => setProgrammes([]));
-    api<{ courses: StudyCourse[] }>("/api/courses")
-      .then((data) => setCourses(data.courses))
-      .catch(() => setCourses([]));
   }, []);
 
   useEffect(() => {
@@ -231,9 +227,9 @@ export default function UsersPage() {
         <h1 className="text-2xl font-semibold">User Management</h1>
         <p className="mt-1 text-sm text-slate-600">
           This page provides tools to manage user accounts. You can add new users, edit existing user details, delete
-          users, or upload user information in bulk. Record each student’s programme from Programme Management and
-          course from Course Management. DSC6002 groups have exactly 5 students. DSC6022 groups have 4 or 5. Professors
-          are Data Science faculty. Use the boxes under each column to filter the list. Default password is EID for
+          users, or upload user information in bulk. Record each student’s programme and course from Programme
+          Management (group size is set there too). Professors are Data Science faculty. Use the boxes under each column
+          to filter the list. Default password is EID for
           staff and professors, and Student ID for students.
         </p>
       </div>
@@ -252,7 +248,7 @@ export default function UsersPage() {
             setForm({
               ...emptyForm,
               programme: programmes[0]?.name ?? "",
-              course: courses[0]?.code ?? "",
+              course: courseForProgramme(programmes[0]?.name ?? "", programmes),
             });
             setFormError("");
           }}
@@ -388,17 +384,16 @@ export default function UsersPage() {
                   <span className="mb-1 block text-slate-700">Programme</span>
                   <Select
                     value={form.programme}
-                    onChange={(programme) => setForm({ ...form, programme })}
+                    onChange={(programme) =>
+                      setForm({ ...form, ...syncProgrammeCourse("programme", programme, form, programmes) })
+                    }
                     options={programmes.map((row) => ({ value: row.name, label: row.name }))}
                   />
                 </label>
                 <label className="block text-sm">
                   <span className="mb-1 block text-slate-700">Course</span>
-                  <Select
-                    value={form.course}
-                    onChange={(course) => setForm({ ...form, course })}
-                    options={courses.map((row) => ({ value: row.code, label: row.code }))}
-                  />
+                  <Input value={form.course} disabled className="bg-slate-100 text-slate-600" />
+                  <span className="mt-1 block text-xs text-slate-500">Filled from Programme Management.</span>
                 </label>
               </>
             ) : null}
@@ -756,7 +751,9 @@ export default function UsersPage() {
                       onChange={(course) => setFilters({ ...filters, course })}
                       options={[
                         { value: "", label: "All" },
-                        ...courses.map((row) => ({ value: row.code, label: row.code })),
+                        ...programmes
+                          .filter((row) => row.courseCode)
+                          .map((row) => ({ value: row.courseCode, label: row.courseCode })),
                       ]}
                     />
                   ) : null}
