@@ -14,11 +14,15 @@ export function GroupMembersPage({
   backHref,
   backLabel,
   canEditGroupNumber = false,
+  showGroupNumber = false,
 }: {
   id: string;
   backHref: string;
   backLabel: string;
+  /** Staff can type the official number. Professors never see this field. */
   canEditGroupNumber?: boolean;
+  /** Students may see the saved number. Staff use canEditGroupNumber instead. */
+  showGroupNumber?: boolean;
 }) {
   const [app, setApp] = useState<Application | null>(null);
   const [error, setError] = useState("");
@@ -33,6 +37,7 @@ export function GroupMembersPage({
   const members = app
     ? [...app.group.members].sort((a, b) => Number(b.id === app.group.leader.id) - Number(a.id === app.group.leader.id))
     : [];
+  const groupNumberVisible = canEditGroupNumber || showGroupNumber;
 
   return (
     <div className="max-w-6xl">
@@ -40,6 +45,7 @@ export function GroupMembersPage({
       <h1 className="text-2xl font-semibold">Group Members</h1>
       {app ? (
         <dl className="mt-4 space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-base text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
+          {groupNumberVisible ? (
           <div>
             <dt className="text-sm font-semibold text-slate-500 dark:text-slate-300">Group number</dt>
             <dd className="mt-1 text-lg font-semibold leading-snug">
@@ -58,6 +64,7 @@ export function GroupMembersPage({
               )}
             </dd>
           </div>
+          ) : null}
           <div>
             <dt className="text-sm font-semibold text-slate-500 dark:text-slate-300">Group name</dt>
             <dd className="mt-1 text-lg font-semibold leading-snug">{app.group.name}</dd>

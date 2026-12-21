@@ -168,10 +168,11 @@ export const applicationService = {
     return rows.map(shapeApplication);
   },
 
-  exportRows(rows: ReturnType<typeof shapeApplication>[]) {
+  exportRows(rows: ReturnType<typeof shapeApplication>[], options?: { includeGroupNumber?: boolean }) {
+    const includeGroupNumber = options?.includeGroupNumber !== false;
     return {
       headers: [
-        "Group number",
+        ...(includeGroupNumber ? ["Group number"] : []),
         "Group",
         "Programme",
         "Course",
@@ -186,7 +187,7 @@ export const applicationService = {
         "Decided",
       ],
       rows: rows.map((row) => [
-        row.group.groupNumber ?? "",
+        ...(includeGroupNumber ? [row.group.groupNumber ?? ""] : []),
         row.group.name,
         row.group.programme,
         row.group.course,

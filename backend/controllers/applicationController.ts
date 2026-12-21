@@ -54,7 +54,7 @@ export async function reaccept(req: Request, res: Response) {
 
 export async function exportAccepted(req: Request, res: Response) {
   const applications = await applicationService.forTeacher(sessionActor(req).id, "accepted");
-  const { headers, rows } = applicationService.exportRows(applications);
+  const { headers, rows } = applicationService.exportRows(applications, { includeGroupNumber: false });
   if (req.query.format === "xlsx") {
     await sendXlsx(res, "accepted-groups.xlsx", "Accepted", headers, rows);
     return;

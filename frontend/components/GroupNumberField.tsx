@@ -1,6 +1,6 @@
 "use client";
 
-/** Staff enter an official group number. Saves on blur or Enter. Students and professors only see the value. */
+/** Staff enter an official group number. Saves on blur or Enter. Professors do not see this field. */
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";

@@ -1,6 +1,6 @@
 "use client";
 
-/** Application rows. Group Members is a View Members button, matching Capstone accepted groups. Staff can type official group numbers. */
+/** Application rows. Group Members is a View Members button, matching Capstone accepted groups. Official group numbers are staff-only. */
 import { useMemo, useState } from "react";
 import { ViewMembersButton } from "@/components/ActionIcons";
 import { GroupNumberField } from "@/components/GroupNumberField";
@@ -25,7 +25,7 @@ export function ApplicationTable({
   selected?: number[];
   onSelectedChange?: (ids: number[]) => void;
   showDescription?: boolean;
-  /** Staff can type an official group number. Professors only see the saved value. */
+  /** Staff type an official group number. Omit this on professor screens so the column is hidden. */
   onGroupNumberSaved?: (groupId: number, groupNumber: string | null) => void;
 }) {
   const [search, setSearch] = useState("");
@@ -41,9 +41,10 @@ export function ApplicationTable({
   );
   const showActions = Boolean(actions && rows.some((row) => actions(row) != null));
   const selectable = Boolean(onSelectedChange);
+  const showGroupNumber = Boolean(onGroupNumberSaved);
   const visibleIds = filtered.map((row) => row.id);
   const allChecked = selectable && visibleIds.length > 0 && visibleIds.every((id) => selected?.includes(id));
-  const colCount = (showActions ? 11 : 10) + (selectable ? 1 : 0) - (showDescription ? 0 : 1);
+  const colCount = (showActions ? 11 : 10) + (selectable ? 1 : 0) - (showDescription ? 0 : 1) - (showGroupNumber ? 0 : 1);
   return (
     <>
       <SearchField value={search} onChange={setSearch} />
@@ -62,7 +63,7 @@ export function ApplicationTable({
                   />
                 </th>
               ) : null}
-              <th className="w-32 px-3 py-2.5 text-left">Group Number</th>
+              {showGroupNumber ? <th className="w-32 px-3 py-2.5 text-left">Group Number</th> : null}
               <th className="w-40 px-3 py-2.5 text-left">Group Name</th>
               <th className="w-36 px-3 py-2.5 text-left">Group Members</th>
               <th className={`${showDescription ? "w-[26%]" : "min-w-[12rem]"} px-3 py-2.5 text-left`}>Topic Title</th>
@@ -100,17 +101,15 @@ export function ApplicationTable({
                       />
                     </td>
                   ) : null}
-                  <td className="overflow-hidden px-3 py-2.5">
-                    {onGroupNumberSaved ? (
+                  {showGroupNumber ? (
+                    <td className="overflow-hidden px-3 py-2.5">
                       <GroupNumberField
                         groupId={row.group.id}
                         value={row.group.groupNumber}
-                        onSaved={(groupNumber) => onGroupNumberSaved(row.group.id, groupNumber)}
+                        onSaved={(groupNumber) => onGroupNumberSaved?.(row.group.id, groupNumber)}
                       />
-                    ) : (
-                      row.group.groupNumber || "—"
-                    )}
-                  </td>
+                    </td>
+                  ) : null}
                   <td className="overflow-hidden break-words px-3 py-2.5">{row.group.name}</td>
                   <td className="overflow-hidden px-3 py-2.5">
                     <ViewMembersButton href={membersHref(row)} />
