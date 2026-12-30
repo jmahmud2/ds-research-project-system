@@ -168,6 +168,7 @@ export const applicationService = {
     return rows.map(shapeApplication);
   },
 
+  /** Spreadsheet columns. Professors download without Group number; staff keep the default. */
   exportRows(rows: ReturnType<typeof shapeApplication>[], options?: { includeGroupNumber?: boolean }) {
     const includeGroupNumber = options?.includeGroupNumber !== false;
     return {

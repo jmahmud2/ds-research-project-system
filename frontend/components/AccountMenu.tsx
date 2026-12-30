@@ -1,5 +1,6 @@
 "use client";
 
+/** Signed-in name menu: Change password and Sign out. */
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 

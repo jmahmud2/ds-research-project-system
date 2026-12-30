@@ -1,6 +1,6 @@
 "use client";
 
-/** Group members drill-down, same layout as Capstone: header card then a Name / EID / SID / Email / Role table. */
+/** Group members drill-down. Staff can set the official number; professors never see it; students can see a saved number. */
 
 import { useEffect, useState } from "react";
 import { GroupNumberField } from "@/components/GroupNumberField";

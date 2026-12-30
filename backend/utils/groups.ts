@@ -1,3 +1,4 @@
+/** Group size is stored on StudyProgramme, looked up by the course locked to that programme. */
 import { AppError } from "./errors.js";
 import { loadProgrammeLinks } from "./programmeCourse.js";
 

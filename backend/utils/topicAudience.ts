@@ -3,6 +3,7 @@ import { prisma } from "../database/index.js";
 import { AppError } from "./errors.js";
 import { assertProgrammeCoursePair, audienceMismatchMessage, fillProgrammeCourse } from "./programmeCourse.js";
 
+/** Validate and store the programme/course pair from Programme Management. */
 export async function resolveTopicAudience(programmeRaw: string, courseRaw: string) {
   const filled = await fillProgrammeCourse(programmeRaw, courseRaw);
   if (!filled.programme || !filled.course) {
@@ -18,6 +19,7 @@ export async function resolveTopicAudience(programmeRaw: string, courseRaw: stri
   return { programme: prog.name, course: crs.code };
 }
 
+/** Apply is allowed only when the group’s programme and course match the topic. */
 export function sameTopicAudience(
   topic: { programme: string; course: string },
   group: { programme: string; course: string },

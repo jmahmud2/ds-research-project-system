@@ -1,5 +1,6 @@
 "use client";
 
+/** Edit one stage’s start and end dates. Open/closed is by local calendar day. */
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCopyright, PageCrumb } from "@/components/PageChrome";

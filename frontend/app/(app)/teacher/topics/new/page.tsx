@@ -1,5 +1,6 @@
 "use client";
 
+/** Professor add topic. Allowed only while the topic-entry stage is open and they have remaining group quota. */
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";

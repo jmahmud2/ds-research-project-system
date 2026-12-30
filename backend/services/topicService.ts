@@ -134,6 +134,7 @@ export const topicService = {
     return visible;
   },
 
+  /** Professors wait for topic-entry. Staff skip that gate (and skip quota if no year is set). */
   async create(
     actor: { id: number; role: string; eid: string },
     input: {

@@ -1,5 +1,6 @@
 "use client";
 
+/** Professor edit of their own topic. Saving is blocked when topic-entry is closed. */
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PageCrumb } from "@/components/PageChrome";

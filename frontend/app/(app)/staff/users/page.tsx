@@ -382,6 +382,7 @@ export default function UsersPage() {
               <>
                 <label className="block text-sm">
                   <span className="mb-1 block text-slate-700">Programme</span>
+                  {/* Every programme stays in the list; course is filled from the pair, not a second filter. */}
                   <Select
                     value={form.programme}
                     onChange={(programme) =>

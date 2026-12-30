@@ -1,5 +1,6 @@
 "use client";
 
+/** Staff application members. Official group number can be set here. */
 import { useParams } from "next/navigation";
 import { GroupMembersPage } from "@/components/GroupMembersPage";
 

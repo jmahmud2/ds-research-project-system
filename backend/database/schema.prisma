@@ -123,7 +123,7 @@ model Stage {
   @@index([round])
 }
 
-/// How many groups a professor may take this academic year (Sem B and Summer). Used is the sum of topic groupQuota.
+/// How many groups a professor may take this term. Used is the sum of topic groupQuota. Archive sets allocated back to 0.
 model TeacherQuota {
   id            Int           @id @default(autoincrement())
   academicYear  String        @db.VarChar(16)
@@ -180,7 +180,7 @@ model ProjectGroup {
   @@index([course])
 }
 
-model GroupMember {
+/// One live membership per student. `@@unique([userId])` blocks a second group.
   id           Int               @id @default(autoincrement())
   groupId      Int
   userId       Int
@@ -214,14 +214,14 @@ model Application {
   @@index([status])
 }
 
-model EmailTemplate {
+/// Seeded on API start. `name` must stay as seeded so notify() can find it.
   id      Int    @id @default(autoincrement())
   name    String @unique @db.VarChar(64)
   subject String @db.VarChar(255)
   body    String @db.Text
 }
 
-model EmailLog {
+/// Outgoing mail history for staff Email Log.
   id           Int         @id @default(autoincrement())
   toEmail      String      @db.VarChar(255)
   studentEid   String?     @db.VarChar(64)
@@ -236,7 +236,7 @@ model EmailLog {
   @@index([createdAt])
 }
 
-model Session {
+/// Express session store (Prisma). `viewRole` lives in the session JSON, not a column.
   id        String   @id @db.VarChar(191)
   data      String   @db.LongText
   expiresAt DateTime

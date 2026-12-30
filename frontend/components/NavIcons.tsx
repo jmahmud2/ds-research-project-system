@@ -1,3 +1,4 @@
+/** Sidebar icons keyed by href so AppShell stays a list of labels. */
 import type { ReactNode } from "react";
 
 function Icon({ children }: { children: ReactNode }) {

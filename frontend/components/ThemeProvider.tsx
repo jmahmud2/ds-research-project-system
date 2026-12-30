@@ -1,5 +1,6 @@
 "use client";
 
+/** Light/dark. Stored in localStorage. layout.tsx applies the class before paint so the first frame matches. */
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 export type Theme = "light" | "dark";

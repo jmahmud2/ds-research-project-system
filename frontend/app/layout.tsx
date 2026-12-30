@@ -1,3 +1,7 @@
+/**
+ * Root layout. Favicon uses the DS mark. THEME_BOOT runs before React so dark mode
+ * and crypto.randomUUID are in place without a flash (needed on older browsers).
+ */
 import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { withBasePath } from "@/lib/basePath";

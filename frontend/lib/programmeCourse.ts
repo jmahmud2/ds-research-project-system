@@ -11,6 +11,7 @@ export function programmeForCourse(course: string, programmes: ProgrammeLink[]) 
   return programmes.find((row) => row.courseCode.toUpperCase() === key)?.name ?? "";
 }
 
+/** Changing programme always fills its locked course. Do not filter the programme list by the current course. */
 export function syncProgrammeCourse(
   field: "programme" | "course",
   value: string,

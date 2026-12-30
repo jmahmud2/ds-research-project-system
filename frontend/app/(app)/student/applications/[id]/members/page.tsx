@@ -1,5 +1,6 @@
 "use client";
 
+/** Student view of their group. They can see a saved official number; they cannot edit it. */
 import { useParams } from "next/navigation";
 import { GroupMembersPage } from "@/components/GroupMembersPage";
 

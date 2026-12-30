@@ -168,7 +168,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <MenuIcon />
             </button>
-            <p className={`min-w-0 truncate text-sm ${me.banner.ready ? "text-slate-700" : "text-red-600"}`}>
+            <p className={`min-w-0 text-sm leading-snug xl:whitespace-normal ${me.banner.ready ? "text-slate-700" : "text-red-600"} max-xl:truncate`}>
               <span className="hidden sm:inline">DS Research Project System </span>
               {displayBannerMessage(me.banner.message)}
             </p>

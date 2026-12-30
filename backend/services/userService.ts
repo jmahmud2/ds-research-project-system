@@ -182,7 +182,7 @@ export const userService = {
     };
   },
 
-  /** Creates a user and emails the default (or typed) password. Programme/course must exist in the catalogs. */
+  /** Creates a user and emails the default (or typed) password. Student programme/course must match Programme Management. */
   async create(input: {
     eid: string;
     studentId?: string | null;

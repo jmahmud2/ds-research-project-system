@@ -1,0 +1,119 @@
+/* Printed role manuals. Body text left. Figures and captions centred. */
+body, .markdown-body {
+  font-family: Calibri, 'Segoe UI', Arial, sans-serif;
+  font-size: 11pt;
+  color: #0f172a;
+  line-height: 1.5;
+  text-align: left;
+}
+p, li, td, th, h2, h3, strong {
+  text-align: left;
+}
+h1 {
+  color: #0f766e;
+  font-size: 22pt;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: center;
+  margin: 6mm 0 3mm;
+}
+h1 + p {
+  text-align: center;
+  font-size: 12pt;
+  line-height: 1.45;
+  margin: 0 0 8mm;
+  color: #115e59;
+}
+h2 {
+  color: #0f766e;
+  font-size: 13.5pt;
+  font-weight: 700;
+  border-bottom: 0.75pt solid #99f6e4;
+  padding-bottom: 0.2em;
+  margin: 0 0 0.7em;
+  page-break-before: always;
+  break-before: page;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+h3 {
+  color: #115e59;
+  font-size: 12pt;
+  font-weight: 700;
+  margin: 1.1em 0 0.45em;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.8em 0 1.2em;
+  font-size: 10pt;
+}
+th, td {
+  border: 0.6pt solid #cbd5e1;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: #f0fdfa;
+  color: #134e4a;
+  font-weight: 600;
+}
+.shot {
+  margin: 0.85em 0 1.15em;
+  text-align: center;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.shot p {
+  text-align: center !important;
+  margin: 0;
+}
+.shot img,
+img {
+  max-width: 88%;
+  max-height: 11cm;
+  width: auto;
+  height: auto;
+  display: block;
+  margin: 0.45em auto 0.4em;
+  object-fit: contain;
+  object-position: center center;
+}
+.shot em,
+.shot p em,
+img + em {
+  display: block;
+  text-align: center !important;
+  font-size: 9.5pt;
+  font-style: italic;
+  font-weight: 400;
+  color: #334155;
+  margin: 0.15em auto 0.2em;
+  max-width: 92%;
+  line-height: 1.35;
+  page-break-before: avoid;
+  break-before: avoid;
+}
+p + .shot,
+strong + .shot {
+  page-break-before: avoid;
+  break-before: avoid;
+}
+em { font-style: italic; }
+hr { display: none; }
+code {
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 9.5pt;
+  background: #f1f5f9;
+  padding: 1px 4px;
+}
+ol, ul {
+  margin: 0.4em 0 0.85em;
+  padding-left: 1.6em;
+  list-style-position: outside;
+}
+li { margin: 0.32em 0; }
+li p { margin: 0.2em 0; text-align: left; }

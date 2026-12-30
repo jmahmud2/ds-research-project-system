@@ -1,3 +1,4 @@
+/** Department lockup. Light and dark SVG swap with the html.dark class. */
 import { withBasePath } from "@/lib/basePath";
 
 export function BrandLogo({ className = "h-14 w-auto max-w-full" }: { className?: string }) {

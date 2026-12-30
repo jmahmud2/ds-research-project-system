@@ -37,6 +37,7 @@ export function programmeForCourse(links: ProgrammeLink[], course: string) {
   return matchCourse(links, course)?.name ?? "";
 }
 
+/** Fill the missing side of a pair from Programme Management. */
 export async function fillProgrammeCourse(programmeRaw: string, courseRaw: string) {
   const links = await loadProgrammeLinks();
   let programme = programmeRaw.trim();
@@ -46,6 +47,7 @@ export async function fillProgrammeCourse(programmeRaw: string, courseRaw: strin
   return { programme, course };
 }
 
+/** Reject mixed pairs (for example MSDS with DSC6022). */
 export async function assertProgrammeCoursePair(programmeRaw: string, courseRaw: string) {
   const links = await loadProgrammeLinks();
   const programme = programmeRaw.trim();

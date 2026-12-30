@@ -1,5 +1,6 @@
 "use client";
 
+/** Header control for light/dark. */
 import { useTheme } from "@/components/ThemeProvider";
 
 export function ThemeToggle() {

@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * Shared form chrome. Primary is department teal.
+ * Password fields include a show/hide control. Select menus portal so table overflow does not clip them.
+ */
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

@@ -63,6 +63,7 @@ export const quotaService = {
   ): Promise<QuotaBudget> {
     const year = parseAcademicYear((await prisma.setting.findUnique({ where: { key: YEAR_KEY } }))?.value);
     const { used, topicCount } = await usedByTeacher(teacherId);
+    // No academic year yet: staff can still draft topics. Do not throw YEAR_REQUIRED.
     if (!year) {
       const currentQuota = options?.currentQuota ?? 0;
       return {

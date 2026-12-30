@@ -59,7 +59,7 @@ export default function DashboardPage() {
         ))}
       </ul>
 
-      <div className={`hidden min-h-0 flex-1 gap-3 sm:grid sm:grid-cols-2 ${cards.length >= 8 ? "lg:grid-rows-4" : ""}`}>
+      <div className={`hidden min-h-0 flex-1 gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-3 ${cards.length >= 8 ? "lg:grid-rows-4" : ""}`}>
         {cards.map(([heading, copy, action, href]) => (
           <section key={href} className="flex min-h-0 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="text-base font-semibold text-slate-800">{heading}</h2>

@@ -52,6 +52,7 @@ export async function reaccept(req: Request, res: Response) {
   res.json({ application });
 }
 
+/** Professor download of accepted groups. Staff set official numbers; omit that column here. */
 export async function exportAccepted(req: Request, res: Response) {
   const applications = await applicationService.forTeacher(sessionActor(req).id, "accepted");
   const { headers, rows } = applicationService.exportRows(applications, { includeGroupNumber: false });

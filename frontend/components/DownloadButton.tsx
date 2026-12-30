@@ -1,5 +1,6 @@
 "use client";
 
+/** CSV / XLSX split button used on staff list screens. */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { download } from "@/lib/api";

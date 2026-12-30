@@ -1,5 +1,6 @@
 "use client";
 
+/** Professor members drill-down. Official group numbers are staff-only, so they are hidden here. */
 import { useParams } from "next/navigation";
 import { GroupMembersPage } from "@/components/GroupMembersPage";
 

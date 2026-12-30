@@ -1,3 +1,4 @@
+/** Email template placeholders staff can insert, shown as `{name}`. */
 export function ParameterBox({ parameters }: { parameters: string[] }) {
   return (
     <div className="mt-6 rounded-md bg-sky-50 px-4 py-3 text-sm text-slate-700">

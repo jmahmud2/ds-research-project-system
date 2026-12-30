@@ -1,5 +1,6 @@
 "use client";
 
+/** Teal icon buttons used on staff tables (edit, delete, view). */
 import Link from "next/link";
 
 const btn =

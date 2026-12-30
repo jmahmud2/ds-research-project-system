@@ -1,5 +1,6 @@
 "use client";
 
+/** Upload previous-years CSV/Excel. Does not create accounts or change live users. */
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FileDropZone, StatusNote } from "@/components/FileDropZone";

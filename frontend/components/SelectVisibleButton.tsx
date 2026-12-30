@@ -1,3 +1,4 @@
+/** Toggle every row currently on screen (search filter), not the whole table. */
 import { Button } from "@/components/ui";
 
 export function SelectVisibleButton({

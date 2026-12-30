@@ -1,0 +1,20 @@
+---
+description: Keep staff, professor, and student manuals in sync with product changes
+alwaysApply: true
+---
+
+# User manuals
+
+When a change is user-visible (screens, labels, buttons, fields, flows, who uses the system), update the role manuals in the same pass:
+
+- `docs/staff.md`
+- `docs/professor.md`
+- `docs/student.md`
+
+Also update comments in code in the same pass.
+
+## Figures
+
+If a changed screen appears in a manual figure, recapture it from the live UI (light theme). Keep real chrome (logo, menu, buttons). Use made-up demonstration data, not live seed names or EIDs (for example WONG Mei Ling, CHAN Tai Man, LI Mei). Then rebuild the three PDFs into `C:\Users\Lenovo\Desktop\Work Projects\DS Research Project User Manuals` and copy them to `backend/uploads/manuals/{staff,professor,student}.pdf`.
+
+Do not invent extra manual work when the change is internal only (API, tests, refactors with no screen or wording change).
