@@ -248,8 +248,8 @@ export default function UserManualsPage() {
               <div className="min-w-0">
                 <h2 id="manual-preview-title" className="text-lg font-semibold text-slate-800">
                   {preview.kind === "replace"
-                    ? `Preview replacement — ${preview.label}`
-                    : `Preview — ${preview.label} user manual`}
+                    ? `Preview replacement: ${preview.label}`
+                    : `Preview: ${preview.label} user manual`}
                 </h2>
                 <p className="mt-0.5 text-sm text-slate-500">
                   {preview.kind === "replace"

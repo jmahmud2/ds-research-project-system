@@ -6,6 +6,7 @@ import { ApplicationTable } from "@/components/ApplicationTable";
 import { StatusNote } from "@/components/FileDropZone";
 import { DownloadButton } from "@/components/DownloadButton";
 import { PageCrumb } from "@/components/PageChrome";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Application } from "@/lib/types";
@@ -14,6 +15,7 @@ export default function TeacherAcceptedPage() {
   const [rows, setRows] = useState<Application[]>([]);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const data = await api<{ applications: Application[] }>("/api/applications/accepted");
@@ -35,10 +37,7 @@ export default function TeacherAcceptedPage() {
             the accept/reject end date.
           </p>
         </div>
-        <DownloadButton
-          csv={{ path: "/api/applications/accepted/export?format=csv", filename: "accepted-groups.csv" }}
-          xlsx={{ path: "/api/applications/accepted/export?format=xlsx", filename: "accepted-groups.xlsx" }}
-        />
+        <DownloadButton path="/api/applications/accepted/export" filename="accepted-groups" />
       </div>
       {error ? <StatusNote tone="err">{error}</StatusNote> : null}
       <ApplicationTable
@@ -51,7 +50,14 @@ export default function TeacherAcceptedPage() {
             className="shrink-0"
             disabled={busyId === row.id}
             onClick={async () => {
-              if (!confirm("Reject this group? You can reaccept it from Rejected Groups.")) return;
+              if (
+                !(await confirm("Reject this group? You can reaccept it from Rejected Groups.", {
+                  title: "Reject this group?",
+                  confirmLabel: "Reject",
+                  confirmVariant: "danger",
+                }))
+              )
+                return;
               setError("");
               setBusyId(row.id);
               try {
@@ -68,6 +74,7 @@ export default function TeacherAcceptedPage() {
           </Button>
         )}
       />
+      {dialog}
     </div>
   );
 }

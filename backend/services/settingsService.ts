@@ -26,6 +26,7 @@ import { quotaService } from "./quotaService.js";
 const YEAR_KEY = "cycle.academicYear";
 const TERM_KEY = "cycle.term";
 const STARTED_KEY = "cycle.startedRound";
+const SESSION_ENDED_KEY = "cycle.sessionEnded";
 const MAILED_APPLY_KEY = "mailed.applications";
 const MAILED_RESULTS_KEY = "mailed.selectResults";
 const WINDOWS_TTL_MS = 2000;
@@ -111,6 +112,44 @@ async function dropTeacherEnterAfterRoundOne() {
 async function getStartedRound() {
   const row = await prisma.setting.findUnique({ where: { key: STARTED_KEY } });
   return row ? Number(row.value) || 0 : 0;
+}
+
+async function sessionHasEnded() {
+  const row = await prisma.setting.findUnique({ where: { key: SESSION_ENDED_KEY } });
+  return row?.value === "1";
+}
+
+async function setSessionEnded(ended: boolean) {
+  if (ended) {
+    await prisma.setting.upsert({
+      where: { key: SESSION_ENDED_KEY },
+      create: { key: SESSION_ENDED_KEY, value: "1" },
+      update: { value: "1" },
+    });
+    return;
+  }
+  await prisma.setting.deleteMany({ where: { key: SESSION_ENDED_KEY } });
+}
+
+async function undoableArchive() {
+  const row = await prisma.archive.findFirst({
+    where: { rollbackJson: { not: null } },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!row?.rollbackJson) return null;
+  const [students, groups, started] = await Promise.all([
+    prisma.user.count({ where: { role: "student" } }),
+    prisma.projectGroup.count(),
+    getStartedRound(),
+  ]);
+  if (students > 0 || groups > 0 || started > 0) return null;
+  const { academicYear, term } = await yearTerm();
+  if (row.term === "SEM_B") {
+    if (academicYear !== row.academicYear || term !== "SUMMER") return null;
+  } else if (academicYear) {
+    return null;
+  }
+  return { id: row.id, label: row.label };
 }
 
 async function setStartedRound(round: number) {
@@ -220,6 +259,11 @@ export type WindowSnapshot = {
   pendingCount: number;
   acceptedCount: number;
   canArchive: boolean;
+  sessionEnded: boolean;
+  archiveBlockedReason: string | null;
+  canUndoArchive: boolean;
+  undoArchiveId: number | null;
+  undoArchiveLabel: string;
   quotasReady: boolean;
   missingQuotaNames: string[];
   hint: string;
@@ -271,12 +315,12 @@ function roundHint(args: {
   ].filter(Boolean);
   if (openBits.length) return `${label}: ${openBits.join("; ")}.`;
   if (args.startedRound > 0) {
-    return `${label}. Round ${args.startedRound} is started. After it ends, enable the next round for unplaced groups, or end the session.`;
+    return `${label}. Round ${args.startedRound} is started. Staff can enable the next round or end the session without waiting for the stage dates. Professors and students still follow the dates.`;
   }
   if (args.enabledRound > 0) {
     return `${label}. Round ${args.enabledRound} is enabled. Set the dates, then start the round.`;
   }
-  return `${label}. Enable the first round, set dates, then start it. End the session when the term’s allocation is finished — that resets quotas to 0.`;
+  return `${label}. Enable the first round, set dates, then start it. End the session when the term’s allocation is finished. That resets quotas to 0.`;
 }
 
 export const settingsService = {
@@ -298,6 +342,19 @@ export const settingsService = {
 
   async getStartedRound() {
     return getStartedRound();
+  },
+
+  /** Live Sem B or Summer. Students may only be added and allocated in this term. */
+  async requireLiveTerm() {
+    const { term, yearReady } = await yearTerm();
+    if (!yearReady || !term || term === "SEM_A") {
+      throw new AppError(
+        400,
+        "Set the academic year on Stage Management before adding students. The live term is Sem B, then Summer.",
+        "YEAR_REQUIRED",
+      );
+    }
+    return term;
   },
 
   async getWindows(): Promise<WindowSnapshot> {
@@ -324,15 +381,22 @@ export const settingsService = {
     const canEnableNext =
       yearReady &&
       !studentsPlaced &&
-      ((enabledRound === 0 && startedRound === 0) ||
-        (enabledRound === startedRound && (startedRound === 0 || currentRoundOver)));
+      ((enabledRound === 0 && startedRound === 0) || enabledRound === startedRound);
     const canStartEnabled =
       yearReady &&
       !studentsPlaced &&
       enabledRound === startedRound + 1 &&
-      datesReady(pendingStages, enabledRound) &&
-      (startedRound === 0 || currentRoundOver);
-    const finishedAllRounds = startedRound >= TOTAL_ROUNDS && currentRoundOver;
+      datesReady(pendingStages, enabledRound);
+    const finishedAllRounds = startedRound >= TOTAL_ROUNDS;
+    const sessionEnded = await sessionHasEnded();
+    const undo = await undoableArchive();
+    let archiveBlockedReason: string | null = null;
+    if (!yearReady) archiveBlockedReason = "Set the academic year first.";
+    else if (startedRound > 0 || !sessionEnded) {
+      archiveBlockedReason = "End the session first. Archive is only available after End Session.";
+    } else if (pendingCount > 0) {
+      archiveBlockedReason = `Decide or withdraw waiting applications first (${pendingCount} waiting).`;
+    }
     const snapshot: WindowSnapshot = {
       academicYear,
       term,
@@ -347,7 +411,7 @@ export const settingsService = {
       selectOpen,
       pendingCount,
       acceptedCount,
-      canArchive: yearReady && startedRound === 0 && !topicsOpen && !applicationsOpen && !selectOpen,
+      canArchive: yearReady && startedRound === 0 && sessionEnded && pendingCount === 0,
       quotasReady,
       missingQuotaNames,
       hint: roundHint({
@@ -371,8 +435,13 @@ export const settingsService = {
       canEnableNext,
       canStartEnabled,
       canStartAnotherRound: finishedAllRounds && !studentsPlaced,
-      canEndSession: (startedRound > 0 && currentRoundOver) || studentsPlaced,
+      canEndSession: startedRound > 0,
       allStudentsPlaced: studentsPlaced,
+      sessionEnded,
+      archiveBlockedReason,
+      canUndoArchive: Boolean(undo),
+      undoArchiveId: undo?.id ?? null,
+      undoArchiveLabel: undo?.label ?? "",
     };
     windowsCache = { at: Date.now(), value: snapshot };
     return snapshot;
@@ -457,10 +526,6 @@ export const settingsService = {
           "ALLOCATION_COMPLETE",
         );
       }
-      const previous = await catalogStages(round - 1);
-      if (!isOver(previous)) {
-        throw new AppError(400, "The current round is not over yet", "ROUND_NOT_OVER");
-      }
     }
     const fromDate =
       round === 1
@@ -503,14 +568,11 @@ export const settingsService = {
           "ALLOCATION_COMPLETE",
         );
       }
-      const previous = await catalogStages(round - 1);
-      if (!isOver(previous)) {
-        throw new AppError(400, "The current round is not over yet", "ROUND_NOT_OVER");
-      }
     } else {
       await quotaService.assertSessionQuotasReady();
     }
     await setStartedRound(round);
+    await setSessionEnded(false);
     if (round > 1) await hideFilledTopics();
     logger.info("stages", "Round started", { round });
     invalidateWindows();
@@ -540,14 +602,8 @@ export const settingsService = {
     if (windows.startedRound < 1) {
       throw new AppError(400, "Start a round before ending the session", "ROUNDS_INCOMPLETE");
     }
-    if (!windows.allStudentsPlaced && !windows.currentRoundOver) {
-      throw new AppError(
-        400,
-        "End Session is available after the current round has ended, or after every student has a project",
-        "ROUNDS_INCOMPLETE",
-      );
-    }
     await clearStageSchedule();
+    await setSessionEnded(true);
     if (windows.academicYear) await resetTermQuotas(windows.academicYear);
     logger.info("stages", "Session ended; quotas reset to 0", {
       lastRound: windows.startedRound,
@@ -607,6 +663,7 @@ export const settingsService = {
     });
     if (changing) {
       await clearStageSchedule();
+      await setSessionEnded(false);
     }
     invalidateWindows();
     if (current.academicYear && current.academicYear !== year) {

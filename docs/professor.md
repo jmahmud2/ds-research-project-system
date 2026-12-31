@@ -12,11 +12,11 @@ On screen you are labelled **Professor**. If a page looks different from these n
 ## 1. What you do in this system
 
 - In **round 1**, add the research-project topics you will supervise. Each topic is for **one programme** (the course is filled in for you).
-- When groups have applied, **accept** or **reject** them on **Select Groups**.
+- When groups have applied, **accept** or **reject** them on **Select Groups**. Those groups are from the **live term** only (Sem B or Summer). A rejected group may apply to another topic in the same round; they cannot apply to this topic again.
 - Staff set how many **groups** you may take this term. The system will not let a topic’s group quota (or an accept) go beyond that.
 - You add **new topics only while topic-entry is open**. In later rounds you only select groups.
 
-Official group numbers are **staff-only**. You will not see them on your lists or downloads.
+Official group numbers are **staff-only** (assigned automatically when a group is formed). You will not see them on your lists or downloads. You can add topics only while topic-entry is open; staff are not limited by those dates.
 
 Students are emailed accept/reject **results after the select-stage end date**, not at the moment you click Accept or Reject.
 
@@ -172,6 +172,8 @@ You can add topics **only while topic-entry is open**, and only if you are Activ
 
 *Figure 11. Topic Management. Click Add Topic while topic-entry is open.*
 
+**Download** on this page (and on Accepted Groups) can be CSV, Excel (.xlsx or .xls), or OpenDocument (.ods).
+
 </div>
 
 **Step 2.** Click **Add Topic**, or open an existing one to edit.
@@ -206,11 +208,11 @@ When staff open the pick-groups stage, open **Select Groups**.
 
 You see a group after the **leader** has applied and every member has accepted the invitation.
 
-**Accept** — the group is placed. Other waiting applications that include those students are withdrawn.
+**Accept** — a confirmation opens in the centre of the screen. The group is then placed. Other waiting applications that include those students are withdrawn.
 
 **Reject** — they leave this list. That topic stays hidden from them; they wait for a later round.
 
-If you accepted by mistake, open **Accepted Groups** and reject there.
+If you accepted by mistake, open **Accepted Groups** and reject there. That reject step also asks you to confirm in the centre of the screen.
 
 If **Accept** is disabled, the topic or your allocation is full.
 
@@ -244,7 +246,7 @@ Open **Rejected Groups** and restore the application if the group is still unpla
 
 ## 8. After you accept
 
-**Accepted Groups** lists groups you have confirmed. Open **View Members** to see names, EID, SID, and email. There is no group-number field on this screen.
+**Accepted Groups** lists groups you have confirmed. Open **View Members** to see names, EID, SID, and email. There is no group-number field on this screen. **Download** uses the same spreadsheet formats as Topic Management.
 
 <div class="shot">
 

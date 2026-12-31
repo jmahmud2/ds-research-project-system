@@ -138,15 +138,15 @@ export default function AcademicYearProjectsPage() {
       </p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
         <li>
-          <span className="font-medium">Download:</span> A CSV or Excel file can be obtained by clicking the Download
+          <span className="font-medium">Download:</span> A CSV, Excel, or OpenDocument file can be obtained by clicking the Download
           button.
         </li>
       </ul>
       <div className="mb-4 mt-4">
         <DownloadButton
           label="Download"
-          csv={{ path: `/api/archives/${params.id}/export?format=csv`, filename: "academic-year-projects.csv" }}
-          xlsx={{ path: `/api/archives/${params.id}/export?format=xlsx`, filename: "academic-year-projects.xlsx" }}
+          path={`/api/archives/${params.id}/export`}
+          filename="academic-year-projects"
         />
       </div>
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}

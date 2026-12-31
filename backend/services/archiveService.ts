@@ -17,8 +17,137 @@ import { settingsService } from "./settingsService.js";
 const YEAR_KEY = "cycle.academicYear";
 const TERM_KEY = "cycle.term";
 const STARTED_KEY = "cycle.startedRound";
+const SESSION_ENDED_KEY = "cycle.sessionEnded";
 const MAILED_APPLY_KEY = "mailed.applications";
 const MAILED_RESULTS_KEY = "mailed.selectResults";
+
+type LiveSnapshot = {
+  version: 1;
+  academicYear: string;
+  term: Term;
+  settings: { key: string; value: string }[];
+  stages: {
+    round: number;
+    code: string;
+    description: string;
+    sortOrder: number;
+    startDate: string | null;
+    endDate: string | null;
+  }[];
+  students: {
+    eid: string;
+    studentId: string | null;
+    email: string;
+    firstName: string;
+    lastName: string;
+    passwordHash: string;
+    programme: string | null;
+    course: string | null;
+    mustChangePassword: boolean;
+    lastAccess: string | null;
+    createdAt: string;
+    term?: Term | null;
+  }[];
+  groups: {
+    name: string;
+    groupNumber: string | null;
+    course: string;
+    programme: string;
+    createdAt: string;
+    leaderEid: string;
+    members: { eid: string; inviteStatus: "pending" | "accepted" | "declined"; respondedAt: string | null }[];
+  }[];
+  applications: {
+    leaderEid: string;
+    topicId: number;
+    round: number;
+    status: "pending" | "accepted" | "rejected" | "withdrawn";
+    placedByStaff: boolean;
+    createdAt: string;
+    decidedAt: string | null;
+  }[];
+  topicQuotas: { id: number; groupQuota: number }[];
+  teacherQuotas: { teacherId: number; allocated: number; status: "active" | "inactive" }[];
+};
+
+async function captureLiveState(academicYear: string, term: Term): Promise<LiveSnapshot> {
+  const [settings, stages, students, groups, applications, topics, quotas] = await Promise.all([
+    prisma.setting.findMany({
+      where: {
+        OR: [
+          { key: { in: [YEAR_KEY, TERM_KEY, STARTED_KEY, SESSION_ENDED_KEY] } },
+          { key: { startsWith: MAILED_APPLY_KEY } },
+          { key: { startsWith: MAILED_RESULTS_KEY } },
+        ],
+      },
+    }),
+    prisma.stage.findMany({ orderBy: [{ round: "asc" }, { sortOrder: "asc" }] }),
+    prisma.user.findMany({ where: { role: "student" } }),
+    prisma.projectGroup.findMany({
+      include: { leader: true, members: { include: { user: true } } },
+      orderBy: { id: "asc" },
+    }),
+    prisma.application.findMany({ include: { group: { include: { leader: true } } }, orderBy: { id: "asc" } }),
+    prisma.topic.findMany({ select: { id: true, groupQuota: true } }),
+    prisma.teacherQuota.findMany({ where: { academicYear } }),
+  ]);
+  return {
+    version: 1,
+    academicYear,
+    term,
+    settings: settings.map((row) => ({ key: row.key, value: row.value })),
+    stages: stages.map((row) => ({
+      round: row.round,
+      code: row.code,
+      description: row.description,
+      sortOrder: row.sortOrder,
+      startDate: row.startDate?.toISOString() ?? null,
+      endDate: row.endDate?.toISOString() ?? null,
+    })),
+    students: students.map((row) => ({
+      eid: row.eid,
+      studentId: row.studentId,
+      email: row.email,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      passwordHash: row.passwordHash,
+      programme: row.programme,
+      course: row.course,
+      mustChangePassword: row.mustChangePassword,
+      lastAccess: row.lastAccess?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+      term: row.term,
+    })),
+    groups: groups.map((row) => ({
+      name: row.name,
+      groupNumber: row.groupNumber,
+      course: row.course,
+      programme: row.programme,
+      createdAt: row.createdAt.toISOString(),
+      leaderEid: row.leader.eid,
+      members: row.members.map((member) => ({
+        eid: member.user.eid,
+        inviteStatus: member.inviteStatus,
+        respondedAt: member.respondedAt?.toISOString() ?? null,
+      })),
+    })),
+    applications: applications.map((row) => ({
+      leaderEid: row.group.leader.eid,
+      topicId: row.topicId,
+      round: row.round,
+      status: row.status,
+      placedByStaff: row.placedByStaff,
+      createdAt: row.createdAt.toISOString(),
+      decidedAt: row.decidedAt?.toISOString() ?? null,
+    })),
+    topicQuotas: topics,
+    teacherQuotas: quotas.map((row) => ({
+      teacherId: row.teacherId,
+      allocated: row.allocated,
+      status: row.status,
+    })),
+  };
+}
 
 type ArchiveRow = {
   id: number;
@@ -283,8 +412,12 @@ export const archiveService = {
     if (!windows.yearReady || !windows.term) {
       throw new AppError(400, "Set the academic year on Stage Management before archiving.", "YEAR_REQUIRED");
     }
-    if (windows.topicsOpen || windows.applicationsOpen || windows.selectOpen) {
-      throw new AppError(400, "No stage can be open today. Edit the end dates, then archive this term.", "WINDOW_OPEN");
+    if (!windows.sessionEnded || windows.startedRound > 0) {
+      throw new AppError(
+        400,
+        "End the session first. Archive is only available after End Session.",
+        "SESSION_OPEN",
+      );
     }
     const duplicate = await prisma.archive.findFirst({
       where: { academicYear: windows.academicYear, term: windows.term },
@@ -306,12 +439,14 @@ export const archiveService = {
 
     const academicYear = windows.academicYear;
     const term = windows.term;
+    const rollback = await captureLiveState(academicYear, term);
     const result = await prisma.$transaction(async (tx) => {
       const archive = await tx.archive.create({
         data: {
           label: `${academicYear} ${termLabel(term)}`,
           academicYear,
           term,
+          rollbackJson: JSON.stringify(rollback),
         },
       });
       const accepted = await tx.application.findMany({
@@ -362,6 +497,7 @@ export const archiveService = {
         where: {
           OR: [
             { key: STARTED_KEY },
+            { key: SESSION_ENDED_KEY },
             { key: { startsWith: MAILED_APPLY_KEY } },
             { key: { startsWith: MAILED_RESULTS_KEY } },
           ],
@@ -387,6 +523,174 @@ export const archiveService = {
     settingsService.invalidate();
     const parts = await yearParts(result.academicYear);
     return publicYear(parts, term === "SUMMER" ? "" : academicYear);
+  },
+
+  /**
+   * Restore students, groups, applications, stages, and term settings from the snapshot
+   * taken at archive time. Blocked once a new cohort or round is live.
+   */
+  async undo(id: number) {
+    const archive = await prisma.archive.findUnique({ where: { id } });
+    if (!archive?.rollbackJson) {
+      throw new AppError(400, "That archive cannot be undone.", "NO_ROLLBACK");
+    }
+    let snapshot: LiveSnapshot;
+    try {
+      snapshot = JSON.parse(archive.rollbackJson) as LiveSnapshot;
+    } catch {
+      throw new AppError(400, "The archive snapshot is unreadable.", "BAD_ROLLBACK");
+    }
+    if (snapshot.version !== 1) {
+      throw new AppError(400, "That archive snapshot cannot be restored.", "BAD_ROLLBACK");
+    }
+    const windows = await settingsService.getWindows();
+    if (!windows.canUndoArchive || windows.undoArchiveId !== archive.id) {
+      throw new AppError(
+        400,
+        "Undo is only available before you add students or start a new session for the next term.",
+        "UNDO_BLOCKED",
+      );
+    }
+    const clash = await prisma.user.findFirst({
+      where: { eid: { in: snapshot.students.map((row) => row.eid) } },
+    });
+    if (clash) {
+      throw new AppError(
+        400,
+        `${clash.eid} already exists in User Management. Remove that account before undoing the archive.`,
+        "EID_IN_USE",
+      );
+    }
+    for (const app of snapshot.applications) {
+      const topic = await prisma.topic.findUnique({ where: { id: app.topicId } });
+      if (!topic) {
+        throw new AppError(400, `Topic ${app.topicId} is missing. Topics must stay after archive to undo.`, "TOPIC_MISSING");
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (snapshot.students.length > 0) {
+        await tx.user.createMany({
+          data: snapshot.students.map((row) => ({
+            eid: row.eid,
+            studentId: row.studentId,
+            email: row.email,
+            firstName: row.firstName,
+            lastName: row.lastName,
+            passwordHash: row.passwordHash,
+            role: "student" as const,
+            programme: row.programme,
+            course: row.course,
+            mustChangePassword: row.mustChangePassword,
+            lastAccess: row.lastAccess ? new Date(row.lastAccess) : null,
+            createdAt: new Date(row.createdAt),
+            term: row.term ?? snapshot.term,
+          })),
+        });
+      }
+      const createdStudents = await tx.user.findMany({
+        where: { eid: { in: snapshot.students.map((row) => row.eid) } },
+        select: { id: true, eid: true },
+      });
+      const studentIdByEid = new Map(createdStudents.map((row) => [row.eid, row.id]));
+      const groupIdByLeader = new Map<string, number>();
+      for (const group of snapshot.groups) {
+        const leaderId = studentIdByEid.get(group.leaderEid);
+        if (!leaderId) {
+          throw new AppError(400, `Could not restore group ${group.name}: leader ${group.leaderEid} is missing.`, "UNDO_FAILED");
+        }
+        const created = await tx.projectGroup.create({
+          data: {
+            name: group.name,
+            groupNumber: group.groupNumber,
+            course: group.course,
+            programme: group.programme,
+            createdAt: new Date(group.createdAt),
+            leaderId,
+            members: {
+              create: group.members.map((member) => {
+                const userId = studentIdByEid.get(member.eid);
+                if (!userId) {
+                  throw new AppError(400, `Could not restore member ${member.eid}.`, "UNDO_FAILED");
+                }
+                return {
+                  userId,
+                  inviteStatus: member.inviteStatus,
+                  respondedAt: member.respondedAt ? new Date(member.respondedAt) : null,
+                };
+              }),
+            },
+          },
+        });
+        groupIdByLeader.set(group.leaderEid, created.id);
+      }
+      for (const app of snapshot.applications) {
+        const groupId = groupIdByLeader.get(app.leaderEid);
+        if (!groupId) {
+          throw new AppError(400, `Could not restore an application for ${app.leaderEid}.`, "UNDO_FAILED");
+        }
+        await tx.application.create({
+          data: {
+            groupId,
+            topicId: app.topicId,
+            round: app.round,
+            status: app.status,
+            placedByStaff: app.placedByStaff,
+            createdAt: new Date(app.createdAt),
+            decidedAt: app.decidedAt ? new Date(app.decidedAt) : null,
+          },
+        });
+      }
+      for (const topic of snapshot.topicQuotas) {
+        await tx.topic.update({ where: { id: topic.id }, data: { groupQuota: topic.groupQuota } });
+      }
+      for (const quota of snapshot.teacherQuotas) {
+        await tx.teacherQuota.upsert({
+          where: { academicYear_teacherId: { academicYear: snapshot.academicYear, teacherId: quota.teacherId } },
+          create: {
+            academicYear: snapshot.academicYear,
+            teacherId: quota.teacherId,
+            allocated: quota.allocated,
+            status: quota.status,
+          },
+          update: { allocated: quota.allocated, status: quota.status },
+        });
+      }
+      await tx.stage.deleteMany();
+      if (snapshot.stages.length > 0) {
+        await tx.stage.createMany({
+          data: snapshot.stages.map((row) => ({
+            round: row.round,
+            code: row.code,
+            description: row.description,
+            sortOrder: row.sortOrder,
+            startDate: row.startDate ? new Date(row.startDate) : null,
+            endDate: row.endDate ? new Date(row.endDate) : null,
+          })),
+        });
+      }
+      await tx.setting.deleteMany({
+        where: {
+          OR: [
+            { key: { in: [YEAR_KEY, TERM_KEY, STARTED_KEY, SESSION_ENDED_KEY] } },
+            { key: { startsWith: MAILED_APPLY_KEY } },
+            { key: { startsWith: MAILED_RESULTS_KEY } },
+          ],
+        },
+      });
+      if (snapshot.settings.length > 0) {
+        await tx.setting.createMany({ data: snapshot.settings });
+      }
+      await tx.archive.delete({ where: { id: archive.id } });
+    });
+    settingsService.invalidate();
+    logger.info("archive", "Term archive undone", {
+      academicYear: snapshot.academicYear,
+      term: snapshot.term,
+      students: snapshot.students.length,
+      groups: snapshot.groups.length,
+    });
+    return settingsService.getWindows();
   },
 
   async importHistorical(academicYearRaw: unknown, csv: string) {

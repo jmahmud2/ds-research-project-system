@@ -7,6 +7,7 @@ import { DeleteIconButton, ViewIconButton } from "@/components/ActionIcons";
 import { DownloadButton } from "@/components/DownloadButton";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button, Select } from "@/components/ui";
 import { academicYearOptions, currentAcademicYear, formatAcademicYear } from "@/lib/academicYear";
 import { api, ApiError } from "@/lib/api";
@@ -42,6 +43,7 @@ export default function ArchivesPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const [archiveData, windows] = await Promise.all([
@@ -69,6 +71,7 @@ export default function ArchivesPage() {
           <span className="font-medium">Add Academic Year:</span> Use this after both Sem B and Summer for the previous
           year are archived on Stage Management (or when no year is open). Archiving a term stores accepted groups,
           removes every student from User Management, keeps topics, and resets every professor’s allocated quota to 0.
+          Archive on Stage Management only after End Session. Undo an accidental archive there, not with Delete here.
           The new year always starts at Sem B. Supervision quotas start at 0.
         </li>
         <li>
@@ -77,7 +80,7 @@ export default function ArchivesPage() {
           the history.
         </li>
         <li>
-          <span className="font-medium">Download:</span> From the year list, or from a year&apos;s project table, download a CSV or Excel file of that year&apos;s student projects.
+          <span className="font-medium">Download:</span> From the year list, or from a year&apos;s project table, download a CSV, Excel, or OpenDocument file of that year&apos;s student projects.
         </li>
         <li>
           <span className="font-medium">Upload Academic Year:</span> Import a previous year&apos;s student projects.
@@ -102,9 +105,10 @@ export default function ArchivesPage() {
                   return;
                 }
                 if (
-                  !confirm(
+                  !(await confirm(
                     `Start ${formatAcademicYear(label)} at Sem B? Summer opens only after you archive Sem B.`,
-                  )
+                    { title: "Start academic year?", confirmLabel: "Start year" },
+                  ))
                 ) {
                   return;
                 }
@@ -177,23 +181,18 @@ export default function ArchivesPage() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <DownloadButton
                         label="Download"
-                        csv={{
-                          path: `/api/archives/${year.academicYear}/export?format=csv`,
-                          filename: `${year.academicYear.replace("/", "-")}-projects.csv`,
-                        }}
-                        xlsx={{
-                          path: `/api/archives/${year.academicYear}/export?format=xlsx`,
-                          filename: `${year.academicYear.replace("/", "-")}-projects.xlsx`,
-                        }}
+                        path={`/api/archives/${year.academicYear}/export`}
+                        filename={`${year.academicYear.replace("/", "-")}-projects`}
                       />
                       <ViewIconButton href={`/staff/archives/${year.academicYear}`} />
                       {year.id === 0 ? null : (
                         <DeleteIconButton
                           onClick={async () => {
                             if (
-                              !confirm(
+                              !(await confirm(
                                 `Delete the ${year.label} archive? Stored Sem B and Summer student projects are removed. Export first if you still need the history. Live students and the current year are not removed.`,
-                              )
+                                { title: "Delete archive?", confirmLabel: "Delete", confirmVariant: "danger" },
+                              ))
                             )
                               return;
                             try {
@@ -214,6 +213,7 @@ export default function ArchivesPage() {
           </tbody>
         </table>
       </ScrollTable>
+      {dialog}
     </div>
   );
 }

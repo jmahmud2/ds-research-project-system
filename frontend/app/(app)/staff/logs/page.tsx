@@ -6,6 +6,7 @@ import { DownloadButton } from "@/components/DownloadButton";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { roleLabel } from "@/lib/names";
@@ -56,6 +57,7 @@ export default function LogsPage() {
   const [selected, setSelected] = useState<number[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   async function loadLogs() {
     const params = new URLSearchParams();
@@ -92,7 +94,7 @@ export default function LogsPage() {
     if (search.trim()) params.set("search", search.trim());
     params.set("sortBy", sortBy);
     params.set("order", order);
-    return `${params.toString()}&`;
+    return params.toString();
   }, [template, search, sortBy, order]);
 
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -139,8 +141,8 @@ export default function LogsPage() {
         />
         <DownloadButton
           label="Download"
-          csv={{ path: `/api/email/logs/export?${exportQuery}format=csv`, filename: "email-logs.csv" }}
-          xlsx={{ path: `/api/email/logs/export?${exportQuery}format=xlsx`, filename: "email-logs.xlsx" }}
+          path={exportQuery ? `/api/email/logs/export?${exportQuery}` : "/api/email/logs/export"}
+          filename="email-logs"
         />
         <Button
           disabled={busy}
@@ -190,7 +192,14 @@ export default function LogsPage() {
           variant="danger"
           disabled={busy}
           onClick={async () => {
-            if (!confirm("Clear all email logs? This cannot be undone.")) return;
+            if (
+              !(await confirm("Clear all email logs? This cannot be undone.", {
+                title: "Clear email logs?",
+                confirmLabel: "Clear logs",
+                confirmVariant: "danger",
+              }))
+            )
+              return;
             setBusy(true);
             try {
               await api("/api/email/logs", { method: "DELETE" });
@@ -333,6 +342,7 @@ export default function LogsPage() {
           </Button>
         </div>
       </div>
+      {dialog}
     </div>
   );
 }

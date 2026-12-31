@@ -6,6 +6,7 @@ import { ApplicationTable } from "@/components/ApplicationTable";
 import { PageCrumb } from "@/components/PageChrome";
 import { DownloadButton } from "@/components/DownloadButton";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Application } from "@/lib/types";
@@ -15,6 +16,7 @@ export default function StaffApplicationsPage() {
   const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const data = await api<{ applications: Application[] }>("/api/applications/staff");
@@ -37,7 +39,7 @@ export default function StaffApplicationsPage() {
       </p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
         <li>
-          <span className="font-medium">Download:</span> A CSV or Excel file can be obtained by clicking the Download
+          <span className="font-medium">Download:</span> A CSV, Excel, or OpenDocument file can be obtained by clicking the Download
           button.
         </li>
         <li>
@@ -51,11 +53,7 @@ export default function StaffApplicationsPage() {
           allChecked={allChecked}
           onToggle={() => setSelected(allChecked ? [] : rows.map((row) => row.id))}
         />
-        <DownloadButton
-          label="Download"
-          csv={{ path: "/api/applications/staff/export?format=csv", filename: "applications.csv" }}
-          xlsx={{ path: "/api/applications/staff/export?format=xlsx", filename: "applications.xlsx" }}
-        />
+        <DownloadButton label="Download" path="/api/applications/staff/export" filename="applications" />
         <Button
           variant="danger"
           className="bg-[#ef5b5b] hover:bg-[#e04848]"
@@ -65,7 +63,14 @@ export default function StaffApplicationsPage() {
               setError("Select at least one application.");
               return;
             }
-            if (!confirm(`Delete ${selected.length} application(s)?`)) return;
+            if (
+              !(await confirm(`Delete ${selected.length} application(s)?`, {
+                title: "Delete applications?",
+                confirmLabel: "Delete",
+                confirmVariant: "danger",
+              }))
+            )
+              return;
             setBusy(true);
             setError("");
             try {
@@ -93,6 +98,7 @@ export default function StaffApplicationsPage() {
           )
         }
       />
+      {dialog}
     </div>
   );
 }

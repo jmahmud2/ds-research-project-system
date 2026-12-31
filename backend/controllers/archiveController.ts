@@ -2,9 +2,10 @@
  * Staff archives: one academic year (Sem B then Summer), Capstone-style list, upload, export, delete.
  */
 import type { Request, Response } from "express";
-import { z } from "zod";
 import { archiveService } from "../services/archiveService.js";
-import { sendCsv, sendXlsx } from "../utils/export.js";
+import { sendTable } from "../utils/export.js";
+import { spreadsheetTextFromUpload } from "../utils/spreadsheet.js";
+import { AppError } from "../utils/errors.js";
 
 export async function list(_req: Request, res: Response) {
   res.json({ archives: await archiveService.list() });
@@ -14,31 +15,34 @@ export async function create(_req: Request, res: Response) {
   res.status(201).json({ archive: await archiveService.create() });
 }
 
+export async function undo(req: Request, res: Response) {
+  res.json(await archiveService.undo(Number(req.params.id)));
+}
+
 export async function importHistorical(req: Request, res: Response) {
-  const input = z.object({ label: z.string().min(1), csv: z.string().min(1) }).parse(req.body);
-  res.status(201).json(await archiveService.importHistorical(input.label, input.csv));
+  const label = String(req.body?.label ?? "").trim();
+  if (!label) throw new AppError(400, "Enter the academic year.", "BAD_YEAR");
+  const csv = await spreadsheetTextFromUpload(req.file, typeof req.body?.csv === "string" ? req.body.csv : "");
+  res.status(201).json(await archiveService.importHistorical(label, csv));
 }
 
 export async function get(req: Request, res: Response) {
-  res.json({ archive: await archiveService.get(req.params.id) });
+  res.json({ archive: await archiveService.get(String(req.params.id)) });
 }
 
 export async function records(req: Request, res: Response) {
-  res.json({ records: await archiveService.records(req.params.id) });
+  res.json({ records: await archiveService.records(String(req.params.id)) });
 }
 
 export async function exportRecords(req: Request, res: Response) {
-  const archive = await archiveService.get(req.params.id);
-  const records = await archiveService.records(req.params.id);
+  const id = String(req.params.id);
+  const archive = await archiveService.get(id);
+  const records = await archiveService.records(id);
   const { headers, rows } = archiveService.exportRows(records, archive.academicYear);
   const safe = archive.label.replace(/[^\w.-]+/g, "-");
-  if (req.query.format === "xlsx") {
-    await sendXlsx(res, `${safe}.xlsx`, "Archive", headers, rows);
-    return;
-  }
-  sendCsv(res, `${safe}.csv`, headers, rows);
+  await sendTable(res, req.query.format, safe, "Archive", headers, rows);
 }
 
 export async function remove(req: Request, res: Response) {
-  res.json(await archiveService.remove(req.params.id));
+  res.json(await archiveService.remove(String(req.params.id)));
 }

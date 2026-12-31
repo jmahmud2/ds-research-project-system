@@ -1,10 +1,11 @@
 "use client";
 
-/** Applications this professor rejected. That topic stays hidden; the group waits for the next round. */
+/** Applications this professor rejected. That topic stays hidden; the group may apply to another topic in this round. */
 import { useEffect, useState } from "react";
 import { ApplicationTable } from "@/components/ApplicationTable";
 import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Application } from "@/lib/types";
@@ -13,6 +14,7 @@ export default function TeacherRejectedPage() {
   const [rows, setRows] = useState<Application[]>([]);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const data = await api<{ applications: Application[] }>("/api/applications/rejected");
@@ -41,7 +43,13 @@ export default function TeacherRejectedPage() {
             className="shrink-0"
             disabled={busyId === row.id}
             onClick={async () => {
-              if (!confirm("Accept this group? It uses one place in that topic’s quota.")) return;
+              if (
+                !(await confirm("Accept this group? It uses one place in that topic’s quota.", {
+                  title: "Accept this group?",
+                  confirmLabel: "Accept",
+                }))
+              )
+                return;
               setError("");
               setBusyId(row.id);
               try {
@@ -58,6 +66,7 @@ export default function TeacherRejectedPage() {
           </Button>
         )}
       />
+      {dialog}
     </div>
   );
 }

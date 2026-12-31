@@ -19,6 +19,8 @@ type User = {
   role: string;
   programme: string | null;
   course: string | null;
+  term: string | null;
+  termLabel?: string;
   password?: string;
 };
 

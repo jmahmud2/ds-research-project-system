@@ -7,6 +7,7 @@ import { DeleteIconButton, EditIconButton } from "@/components/ActionIcons";
 import { DownloadButton } from "@/components/DownloadButton";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button, Input } from "@/components/ui";
 import { formatAcademicYear } from "@/lib/academicYear";
 import { api } from "@/lib/api";
@@ -23,6 +24,7 @@ export default function StaffTopicsPage() {
   const [sortBy, setSortBy] = useState<SortKey>("title");
   const [order, setOrder] = useState<"asc" | "desc">("asc");
   const [message, setMessage] = useState("");
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const data = await api<{ topics: Topic[] }>("/api/topics");
@@ -154,18 +156,21 @@ export default function StaffTopicsPage() {
           className="bg-[#ef5b5b] hover:bg-[#e04848]"
           onClick={() =>
             withSelected(async (ids) => {
-              if (!confirm(`Delete ${ids.length} topic(s)?`)) return;
+              if (
+                !(await confirm(`Delete ${ids.length} topic(s)?`, {
+                  title: "Delete topics?",
+                  confirmLabel: "Delete",
+                  confirmVariant: "danger",
+                }))
+              )
+                return;
               await api("/api/topics/delete", { method: "POST", body: JSON.stringify({ ids }) });
             })
           }
         >
           Delete Topics
         </Button>
-        <DownloadButton
-          label="Download"
-          csv={{ path: "/api/topics/export?format=csv", filename: "topics.csv" }}
-          xlsx={{ path: "/api/topics/export?format=xlsx", filename: "topics.xlsx" }}
-        />
+        <DownloadButton label="Download" path="/api/topics/export" filename="topics" />
       </div>
       {message ? <p className="mb-3 text-sm text-emerald-700">{message}</p> : null}
 
@@ -231,7 +236,14 @@ export default function StaffTopicsPage() {
                       <EditIconButton href={`/staff/topics/${topic.id}/edit`} />
                       <DeleteIconButton
                         onClick={async () => {
-                          if (!confirm(`Delete ${topic.title}?`)) return;
+                          if (
+                            !(await confirm(`Delete ${topic.title}?`, {
+                              title: "Delete topic?",
+                              confirmLabel: "Delete",
+                              confirmVariant: "danger",
+                            }))
+                          )
+                            return;
                           await api(`/api/topics/${topic.id}`, { method: "DELETE" });
                           await load();
                         }}
@@ -248,6 +260,7 @@ export default function StaffTopicsPage() {
         Showing {filtered.length === 0 ? 0 : 1} to {filtered.length} of {filtered.length} entries
       </p>
       <p className="mt-10 text-xs text-slate-400">COPYRIGHT © 2026 DS Research Project System , All rights Reserved</p>
+      {dialog}
     </div>
   );
 }

@@ -35,7 +35,8 @@ export default function MyApplicationsPage() {
       <h1 className="text-2xl font-semibold">My Applications</h1>
       <p className="mt-1 text-sm text-slate-600">
         Each entry includes the project title and the names of corresponding team members. The leader can withdraw a
-        waiting application in the same round. If it is rejected, wait for the next round.
+        waiting application in the same round. If it is rejected, apply to another topic in this round. The rejected
+        topic stays hidden.
       </p>
       {error ? (
         <div className="mt-3">

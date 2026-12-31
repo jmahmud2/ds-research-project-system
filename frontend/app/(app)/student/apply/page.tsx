@@ -41,14 +41,14 @@ export default function ApplyPage() {
       <PageCrumb items={["Choose topic"]} />
       <h1 className="text-2xl font-semibold">Choose topic</h1>
       <p className="mb-4 mt-1 text-sm text-slate-600">
-        Only the group leader can apply, and only to one topic in this round for your programme (MSDS or MSAIFS). If the
-        application is not accepted, the group waits for the next round.
+        Only the group leader can apply, and only to one live topic in this round for your programme (MSDS or MSAIFS). If
+        a professor rejects you, apply immediately to another topic in this round. The rejected topic stays hidden.
         {group ? ` Applying as ${group.groupNumber ? `${group.groupNumber} · ` : ""}${group.name}.` : ""}
         {group && !group.ready ? " Every member must accept the invitation first." : ""}
       </p>
       <div className="mb-4">
         <QuotaCallout>
-          A topic application rejected in a previous round will not be visible in the current round.
+          A topic that rejected your group stays hidden. You may apply to another topic in this round.
         </QuotaCallout>
       </div>
       {error ? (

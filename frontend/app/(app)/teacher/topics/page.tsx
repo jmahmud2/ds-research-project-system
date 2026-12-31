@@ -9,6 +9,7 @@ import { ScrollTable, tableClass } from "@/components/ScrollTable";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
 import { StatusNote } from "@/components/FileDropZone";
 import { QuotaCallout } from "@/components/QuotaCallout";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button, Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { QuotaBudget } from "@/lib/quotas";
@@ -26,6 +27,7 @@ export default function TeacherTopicsPage() {
   const [canAdd, setCanAdd] = useState(false);
   const [budget, setBudget] = useState<QuotaBudget | null>(null);
   const [error, setError] = useState("");
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const [topics, window, quota] = await Promise.all([
@@ -153,7 +155,14 @@ export default function TeacherTopicsPage() {
               setError("Select at least one topic.");
               return;
             }
-            if (!confirm(`Delete ${selected.length} topic(s)?`)) return;
+            if (
+              !(await confirm(`Delete ${selected.length} topic(s)?`, {
+                title: "Delete topics?",
+                confirmLabel: "Delete",
+                confirmVariant: "danger",
+              }))
+            )
+              return;
             setError("");
             try {
               await removeIds(selected);
@@ -164,11 +173,7 @@ export default function TeacherTopicsPage() {
         >
           Delete
         </Button>
-        <DownloadButton
-          label="Download"
-          csv={{ path: "/api/topics/export?format=csv", filename: "topics.csv" }}
-          xlsx={{ path: "/api/topics/export?format=xlsx", filename: "topics.xlsx" }}
-        />
+        <DownloadButton label="Download" path="/api/topics/export" filename="topics" />
       </div>
       <div className="mb-3 flex justify-end">
         <label className="flex items-center gap-2 text-sm">
@@ -233,7 +238,14 @@ export default function TeacherTopicsPage() {
                       <EditIconButton href={`/teacher/topics/${row.id}/edit`} />
                       <DeleteIconButton
                         onClick={async () => {
-                          if (!confirm(`Delete ${row.title}?`)) return;
+                          if (
+                            !(await confirm(`Delete ${row.title}?`, {
+                              title: "Delete topic?",
+                              confirmLabel: "Delete",
+                              confirmVariant: "danger",
+                            }))
+                          )
+                            return;
                           setError("");
                           try {
                             await removeIds([row.id]);
@@ -253,6 +265,7 @@ export default function TeacherTopicsPage() {
       <p className="mt-3 text-sm text-slate-400">
         Showing {filtered.length === 0 ? 0 : 1} to {filtered.length} of {filtered.length} entries
       </p>
+      {dialog}
     </div>
   );
 }

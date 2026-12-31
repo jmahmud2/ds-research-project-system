@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { applicationService } from "../services/applicationService.js";
 import { sessionActor } from "../utils/actor.js";
-import { sendCsv, sendXlsx } from "../utils/export.js";
+import { sendTable } from "../utils/export.js";
 
 export async function getOne(req: Request, res: Response) {
   const actor = sessionActor(req);
@@ -56,11 +56,7 @@ export async function reaccept(req: Request, res: Response) {
 export async function exportAccepted(req: Request, res: Response) {
   const applications = await applicationService.forTeacher(sessionActor(req).id, "accepted");
   const { headers, rows } = applicationService.exportRows(applications, { includeGroupNumber: false });
-  if (req.query.format === "xlsx") {
-    await sendXlsx(res, "accepted-groups.xlsx", "Accepted", headers, rows);
-    return;
-  }
-  sendCsv(res, "accepted-groups.csv", headers, rows);
+  await sendTable(res, req.query.format, "accepted-groups", "Accepted", headers, rows);
 }
 
 export async function staffList(_req: Request, res: Response) {
@@ -74,11 +70,7 @@ export async function acceptedAll(_req: Request, res: Response) {
 export async function exportAcceptedAll(req: Request, res: Response) {
   const applications = await applicationService.acceptedAll();
   const { headers, rows } = applicationService.exportRows(applications);
-  if (req.query.format === "xlsx") {
-    await sendXlsx(res, "accepted-groups.xlsx", "Accepted", headers, rows);
-    return;
-  }
-  sendCsv(res, "accepted-groups.csv", headers, rows);
+  await sendTable(res, req.query.format, "accepted-groups", "Accepted", headers, rows);
 }
 
 export async function staffPlace(req: Request, res: Response) {
@@ -118,9 +110,5 @@ export async function removeMany(req: Request, res: Response) {
 export async function exportStaff(req: Request, res: Response) {
   const applications = await applicationService.staffList();
   const { headers, rows } = applicationService.exportRows(applications);
-  if (req.query.format === "xlsx") {
-    await sendXlsx(res, "applications.xlsx", "Applications", headers, rows);
-    return;
-  }
-  sendCsv(res, "applications.csv", headers, rows);
+  await sendTable(res, req.query.format, "applications", "Applications", headers, rows);
 }

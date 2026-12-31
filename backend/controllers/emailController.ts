@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { emailService } from "../services/emailService.js";
 import { sessionUser } from "../utils/actor.js";
-import { sendCsv, sendXlsx } from "../utils/export.js";
+import { sendTable } from "../utils/export.js";
 
 export async function listTemplates(_req: Request, res: Response) {
   res.json(await emailService.listTemplates());
@@ -48,9 +48,5 @@ export async function clear(_req: Request, res: Response) {
 export async function exportLogs(req: Request, res: Response) {
   const logs = await emailService.listLogsForExport(req.query as Record<string, unknown>);
   const { headers, rows } = emailService.logExportRows(logs);
-  if (req.query.format === "xlsx") {
-    await sendXlsx(res, "email-logs.xlsx", "Email Log", headers, rows);
-    return;
-  }
-  sendCsv(res, "email-logs.csv", headers, rows);
+  await sendTable(res, req.query.format, "email-logs", "Email Log", headers, rows);
 }

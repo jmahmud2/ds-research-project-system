@@ -25,7 +25,7 @@ export function ApplicationTable({
   selected?: number[];
   onSelectedChange?: (ids: number[]) => void;
   showDescription?: boolean;
-  /** Staff type an official group number. Omit this on professor screens so the column is hidden. */
+  /** Staff can override the automatic group number. Omit this on professor screens so the column is hidden. */
   onGroupNumberSaved?: (groupId: number, groupNumber: string | null) => void;
 }) {
   const [search, setSearch] = useState("");

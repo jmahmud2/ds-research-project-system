@@ -11,10 +11,10 @@ If a page looks different from these notes, follow what you see on the screen an
 
 ## 1. What this system is for
 
-- You work in a **group**. Group size is set by staff for your programme (not on the topic list).
+- You work in a **group**. Group size is set by staff for your programme (not on the topic list). Everyone in the group must be on the **same term** (Sem B or Summer).
 - The **leader** types every member’s EID, Student ID, surname, given names, and email (including their own). Those details must match User Management.
 - Members **accept** the invitation. Only then can the leader **apply**.
-- The group may apply to **one topic per round**. If you are not accepted, you may apply to a **different** topic in a later round. A topic that rejected you will not appear again.
+- The group may have **one live application per round**. If a professor rejects you, apply immediately to a **different** topic in the same round. A topic that rejected you will not appear again.
 - When a professor **accepts** you, that is your place. Other waiting applications for those members are withdrawn.
 
 Course registration is handled **after** acceptance, outside this system.
@@ -154,7 +154,7 @@ You only see topics for your own programme and its locked course.
 
 Stay within the group size for your programme. Everyone must be a student on the **same course**, not already in another live group, and not already accepted on a topic.
 
-Staff may later type an official group number. You may see it on My Group / My Applications. Professors do not set it.
+The system assigns a **group number** when you form the group. You may see it on My Group / My Applications. Staff can change it; professors do not see it.
 
 After you save, the page looks like this (every member must show **Accepted** before you can apply):
 
@@ -166,7 +166,7 @@ After you save, the page looks like this (every member must show **Accepted** be
 
 </div>
 
-Other members see the same group, but they cannot apply or remove it.
+Other members see the same group, but they cannot apply or remove it. If you are the leader and you click **Remove Group**, confirm in the centre of the screen. A waiting application is removed with the group.
 
 <div class="shot">
 
@@ -224,7 +224,7 @@ Applications must be **open** (check the banner). Every member must have accepte
 
 **Step 3.** Confirm title/description if the form asks, then apply.
 
-You may have **one** live application this round. If the professor rejects you, wait for the next round and choose a **different** topic.
+You may have **one** live application this round. If the professor rejects you, apply immediately to a **different** topic in the same round. The rejected topic stays hidden.
 
 The leader can **withdraw** a waiting application on **My Applications**.
 
@@ -243,7 +243,7 @@ The leader can **withdraw** a waiting application on **My Applications**.
 Open **My Applications**.
 
 - **Accepted:** you have your place. You will not apply again this term.
-- **Rejected:** that topic will not appear for you again. If staff open another round, apply to another topic.
+- **Rejected:** that topic will not appear for you again. Apply to another topic in this round while applications are open.
 - Result emails are sent after the professors’ decide-by date, not necessarily the same minute they click.
 
 ---
@@ -256,7 +256,7 @@ Open **My Applications**.
 | “Too many attempts” | Wait, then try again. |
 | Topics is empty | Applications may be closed, or no topics remain for your programme. |
 | Form says details do not match | Copy EID, SID, names, and email exactly as in User Management. |
-| Cannot apply | You are not the leader, a member has not accepted, or you already applied this round. |
+| Cannot apply | You are not the leader, a member has not accepted, or you already have a waiting application this round. |
 | A topic disappeared | You were rejected for it, it has no places left, or it is for another programme. |
 
 For anything else, contact the department staff who run research-project allocation.

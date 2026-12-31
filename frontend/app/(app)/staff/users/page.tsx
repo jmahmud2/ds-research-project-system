@@ -8,6 +8,7 @@ import { PageCrumb } from "@/components/PageChrome";
 import { DownloadButton } from "@/components/DownloadButton";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { appBasePath } from "@/lib/basePath";
@@ -26,6 +27,8 @@ type User = {
   role: string;
   programme: string | null;
   course: string | null;
+  term: string | null;
+  termLabel?: string;
   createdAt: string;
   lastAccess: string | null;
 };
@@ -58,6 +61,7 @@ const emptyFilters = {
   role: "",
   programme: "",
   course: "",
+  term: "",
 };
 
 const emptyForm = {
@@ -95,6 +99,7 @@ function formatDate(value: string | null) {
 
 export default function UsersPage() {
   const router = useRouter();
+  const { confirm, dialog } = useConfirm();
   const [data, setData] = useState<ListResponse>({ items: [], total: 0, page: 1, pageSize: 100 });
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(emptyFilters);
@@ -228,8 +233,9 @@ export default function UsersPage() {
         <p className="mt-1 text-sm text-slate-600">
           This page provides tools to manage user accounts. You can add new users, edit existing user details, delete
           users, or upload user information in bulk. Record each student’s programme and course from Programme
-          Management (group size is set there too). Professors are Data Science faculty. Use the boxes under each column
-          to filter the list. Default password is EID for
+          Management (group size is set there too). Add students for the live term only. Their term is recorded when you
+          archive that wave, so Sem B and Summer are not mixed. Professors are Data
+          Science faculty. Use the boxes under each column to filter the list. Default password is EID for
           staff and professors, and Student ID for students.
         </p>
       </div>
@@ -293,7 +299,14 @@ export default function UsersPage() {
               setMessage("Select at least one user.");
               return;
             }
-            if (!confirm(`Delete ${selected.length} selected user(s)?`)) return;
+            if (
+              !(await confirm(`Delete ${selected.length} selected user(s)?`, {
+                title: "Delete users?",
+                confirmLabel: "Delete",
+                confirmVariant: "danger",
+              }))
+            )
+              return;
             try {
               await api("/api/users/delete", { method: "POST", body: JSON.stringify({ ids: selected }) });
               await load();
@@ -304,11 +317,7 @@ export default function UsersPage() {
         >
           Delete
         </Button>
-        <DownloadButton
-          label="Download Users"
-          csv={{ path: "/api/users/export?format=csv", filename: "users.csv" }}
-          xlsx={{ path: "/api/users/export?format=xlsx", filename: "users.xlsx" }}
-        />
+        <DownloadButton label="Download Users" path="/api/users/export" filename="users" />
       </div>
       {message ? (
         <p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
@@ -413,7 +422,6 @@ export default function UsersPage() {
                 try {
                   await api("/api/users", {
                     method: "POST",
-                    timeoutMs: false,
                     body: JSON.stringify({
                       eid: form.eid.trim(),
                       studentId: form.studentId.trim() || null,
@@ -802,7 +810,14 @@ export default function UsersPage() {
                       />
                       <DeleteIconButton
                         onClick={async () => {
-                          if (!confirm(`Delete ${user.eid}?`)) return;
+                          if (
+                            !(await confirm(`Delete ${user.eid}?`, {
+                              title: "Delete user?",
+                              confirmLabel: "Delete",
+                              confirmVariant: "danger",
+                            }))
+                          )
+                            return;
                           await api(`/api/users/${user.id}`, { method: "DELETE" });
                           await load();
                         }}
@@ -858,6 +873,7 @@ export default function UsersPage() {
           </Button>
         </div>
       </div>
+      {dialog}
     </div>
   );
 }

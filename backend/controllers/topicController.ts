@@ -9,7 +9,8 @@ import { quotaService } from "../services/quotaService.js";
 import { settingsService } from "../services/settingsService.js";
 import { topicService } from "../services/topicService.js";
 import { sessionActor } from "../utils/actor.js";
-import { sendCsv, sendXlsx } from "../utils/export.js";
+import { sendTable } from "../utils/export.js";
+import { spreadsheetTextFromUpload } from "../utils/spreadsheet.js";
 
 const topicBody = z.object({
   title: z.string().min(1),
@@ -96,7 +97,7 @@ export async function setVisibility(req: Request, res: Response) {
 }
 
 export async function importTopics(req: Request, res: Response) {
-  const text = typeof req.body?.csv === "string" ? req.body.csv : "";
+  const text = await spreadsheetTextFromUpload(req.file, typeof req.body?.csv === "string" ? req.body.csv : "");
   res.json(await topicService.importCsv(sessionActor(req), text));
 }
 
@@ -104,9 +105,5 @@ export async function exportTopics(req: Request, res: Response) {
   const actor = sessionActor(req);
   const topics = await topicService.list(actor.role === "teacher" ? { ownerId: actor.id } : {});
   const { headers, rows } = topicService.exportRows(topics);
-  if (req.query.format === "xlsx") {
-    await sendXlsx(res, "topics.xlsx", "Topics", headers, rows);
-    return;
-  }
-  sendCsv(res, "topics.csv", headers, rows);
+  await sendTable(res, req.query.format, "topics", "Topics", headers, rows);
 }

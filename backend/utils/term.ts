@@ -1,4 +1,5 @@
 import type { Term } from "@prisma/client";
+import { AppError } from "./errors.js";
 
 /** Research project runs Sem B, then Summer. Staff cannot skip or reverse that order. */
 export const TERMS = ["SEM_B", "SUMMER"] as const;
@@ -55,7 +56,36 @@ export function parseTerm(value: unknown): Term | null {
     .replace(/\s+/g, " ");
   if (!raw) return null;
   if (raw === "SEM A" || raw === "SEMESTER A" || raw === "A") return null;
-  if (raw === "SEM B" || raw === "SEMESTER B" || raw === "B") return "SEM_B";
+  if (raw === "SEM B" || raw === "SEMESTER B" || raw === "B" || raw === "SEMB") return "SEM_B";
   if (raw === "SUMMER") return "SUMMER";
   return null;
+}
+
+/**
+ * Stamp a student with the live term. A Sem B student cannot be added during Summer
+ * (and the reverse), so the two offerings are not allocated together.
+ */
+export function studentTermForCycle(raw: unknown, live: Term | null, yearReady: boolean, existing?: Term | null): Term {
+  if (!yearReady || !live || live === "SEM_A") {
+    throw new AppError(
+      400,
+      "Set the academic year on Stage Management before adding students. The live term is Sem B, then Summer.",
+      "YEAR_REQUIRED",
+    );
+  }
+  const parsed = parseTerm(raw);
+  if (existing && existing !== live) {
+    if (!parsed || parsed === existing) return existing;
+    throw new AppError(
+      400,
+      `This student is on ${termLabel(existing)}. Do not move them onto ${termLabel(parsed)} while ${termLabel(live)} is the live term.`,
+      "WRONG_TERM",
+    );
+  }
+  if (!parsed || parsed === live) return live;
+  throw new AppError(
+    400,
+    `Add ${termLabel(parsed)} students only when that term is live. The live term is ${termLabel(live)}, so they would otherwise be allocated to the wrong offering.`,
+    "WRONG_TERM",
+  );
 }

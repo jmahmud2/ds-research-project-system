@@ -7,6 +7,7 @@ import { ApplicationTable } from "@/components/ApplicationTable";
 import { PageCrumb } from "@/components/PageChrome";
 import { DownloadButton } from "@/components/DownloadButton";
 import { SelectVisibleButton } from "@/components/SelectVisibleButton";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Application } from "@/lib/types";
@@ -18,6 +19,7 @@ export default function AcceptedGroupsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const accepted = await api<{ applications: Application[] }>("/api/applications/accepted-all");
@@ -44,7 +46,7 @@ export default function AcceptedGroupsPage() {
           Students are also emailed automatically the day after the professor accept/reject end date.
         </li>
         <li>
-          <span className="font-medium">Download:</span> A CSV or Excel file can be obtained by clicking the Download
+          <span className="font-medium">Download:</span> A CSV, Excel, or OpenDocument file can be obtained by clicking the Download
           button.
         </li>
         <li>
@@ -82,11 +84,7 @@ export default function AcceptedGroupsPage() {
         >
           Send Email to Students and Professors
         </Button>
-        <DownloadButton
-          label="Download"
-          csv={{ path: "/api/applications/accepted-all/export?format=csv", filename: "accepted-groups.csv" }}
-          xlsx={{ path: "/api/applications/accepted-all/export?format=xlsx", filename: "accepted-groups.xlsx" }}
-        />
+        <DownloadButton label="Download" path="/api/applications/accepted-all/export" filename="accepted-groups" />
         <Button onClick={() => router.push("/staff/accepted/unassigned")}>View Unassigned Students</Button>
         <Button
           variant="danger"
@@ -97,7 +95,14 @@ export default function AcceptedGroupsPage() {
               setError("Select at least one accepted group.");
               return;
             }
-            if (!confirm(`Delete ${selected.length} accepted group(s)? Those students become unassigned again.`)) return;
+            if (
+              !(await confirm(`Delete ${selected.length} accepted group(s)? Those students become unassigned again.`, {
+                title: "Delete accepted groups?",
+                confirmLabel: "Delete",
+                confirmVariant: "danger",
+              }))
+            )
+              return;
             setBusy(true);
             setError("");
             setMessage("");
@@ -127,6 +132,7 @@ export default function AcceptedGroupsPage() {
           )
         }
       />
+      {dialog}
     </div>
   );
 }

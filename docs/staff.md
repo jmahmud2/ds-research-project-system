@@ -17,12 +17,12 @@ A typical term looks like this:
 
 1. Set the **academic year** on Stage Management. The first term is **Sem B**; after you archive it, **Summer** runs. You cannot skip or reverse that order.
 2. On **Programme Management**, set each programme’s course code and group min/max (for example MSDS with its course, MSAIFS with its course).
-3. Add professors and students. A student’s course is filled from their programme; they cannot mix pairs.
+3. Add professors and students. A student’s course is filled from their programme; they cannot mix pairs. Do not set Sem B or Summer on the account. Archive the live term first; those students are recorded as that term. Then upload the next cohort.
 4. On **Supervision Quota**, give every **active** professor a group number greater than zero.
 5. Enable round 1, set dates, then **Start**. Professors add topics in round 1. You may add a topic for a professor **at any time**, even if topic-entry is closed.
-6. Students form groups and apply (**one topic per round**). Professors accept or reject.
-7. If groups are still unplaced, enable and start the next round (apply + select only — no new professor topic-entry).
-8. Email results from Accepted Groups if needed. **Archive** the term when it is over — allocated quotas go back to **0**.
+6. Students form groups (a group number is assigned automatically). They apply to **one live topic per round**. If a professor rejects them, they may apply to **another** topic in the same round; the rejected topic stays hidden.
+7. If groups are still unplaced, you can enable and start the next round without waiting for the current stage dates (apply + select only — no new professor topic-entry). Professors and students still follow those dates.
+8. Email results from Accepted Groups if needed. Click **End Session**, then **Archive** the term (type ARCHIVE in the centre of the screen to confirm). If you archive by mistake, **Undo archive** on Stage Management before you add students or start the next session.
 
 Quota is counted in **groups**, not individual students.
 
@@ -135,7 +135,7 @@ Staff and professors first password is **EID**; students use **Student ID**. The
 | **Supervision Quota** | How many **groups** each professor may take this term; Active or Inactive |
 | **Topic Management** | All faculty topics; show or hide; add for a professor at any time |
 | **Applications** | Every group application this term |
-| **Accepted Groups** | Accepted placements; official group numbers; leftover placement |
+| **Accepted Groups** | Accepted placements; automatic group numbers (you may override); leftover placement |
 | **Academic Year** | Archived student projects by year and term |
 | **User Manual Management** | Upload, preview, or replace the Staff, Professor, and Student PDF manuals |
 | **Email Templates** | Wording of the emails the system sends |
@@ -207,7 +207,7 @@ Open **User Management**.
 
 **Roles:** Staff, Professor, Student.
 
-Students need a **Student ID** and a **programme**. Course is filled from Programme Management. Professors are DS faculty.
+Students need a **Student ID** and a **programme**. Course is filled from Programme Management. Term is not set when you add them; it is recorded when you archive that term. Professors are DS faculty.
 
 Surnames are stored in capital letters. Names show as **SURNAME Given names**.
 
@@ -239,13 +239,13 @@ You cannot delete your own account.
 
 ### Add many people at once
 
-Click **Batch upload users**. Drop a CSV or **Choose File**, then **Upload**. Duplicate EIDs are reported per row and skipped.
+Click **Batch upload users**. Drop a CSV, TSV, Excel (.xls or .xlsx), or OpenDocument (.ods) file, or **Choose File**, then **Upload**. **Download Sample** gives the same formats. On User Management, **Download Users** uses those formats too. Duplicate EIDs are reported per row and skipped.
 
 <div class="shot">
 
 ![Figure 17. Batch upload users.](figures/staff/users-upload.png)
 
-*Figure 17. Upload Users. Download Sample CSV if you need the column titles.*
+*Figure 17. Upload Users. Drop a spreadsheet file, then Upload. Download Sample if you need the column titles (CSV, Excel, or OpenDocument).*
 
 </div>
 
@@ -311,9 +311,9 @@ Each round has stages. In **round 1** they include professors entering topics, t
 
 Set every stage’s dates **before** you Start. Dates are calendar days (a one-day window is open that whole day).
 
-You can enable the next round only after the current one has ended and some groups are still unplaced.
+Staff are **not** blocked by stage dates when enabling or starting a round, or when ending the session. Professors and students remain limited to those dates (topic-entry, apply, accept/reject).
 
-**Archive this term** copies accepted groups to Academic Year and resets quotas. Do this when the term is finished.
+**Archive this term** is available **only after End Session**, and only if no applications are still waiting. A confirmation opens in the centre of the screen; type **ARCHIVE** there (not in a browser pop-up). That copies accepted groups to Academic Year, removes students, and opens the next term (Summer after Sem B). If you clicked Archive by mistake, use **Undo archive** on the same page before you add students or start the next session (that confirmation is also in the centre of the screen). Undo restores the students, groups, and applications and removes that archive snapshot.
 
 If email is slow after a stage change, wait and look at **Email Log**. Do not keep restarting the system to “push” mail.
 
@@ -326,6 +326,7 @@ Open **Topic Management**.
 - You may **add a topic for a professor** at any time (choose the owner). Professors add their own only while topic-entry is open.
 - Each topic must have a **programme**; the course is filled from Programme Management.
 - **Show** / **Hide** controls whether students see a topic. Inactive professors’ topics stay hidden.
+- You can **upload** a spreadsheet of topics (CSV, TSV, Excel, or OpenDocument). **Download Sample** on that page, and **Download** on Topic Management, use CSV, Excel (.xlsx or .xls), or OpenDocument (.ods).
 
 <div class="shot">
 
@@ -359,7 +360,7 @@ Fill **title**, **description**, and **group quota**, then click **Add Topic**.
 
 ## 9. After professors accept groups
 
-**Applications** lists every group application. Download and delete match the usual staff list tools.
+**Applications** lists every group application. **Download** is CSV, Excel (.xlsx or .xls), or OpenDocument (.ods). Delete matches the usual staff list tools.
 
 <div class="shot">
 
@@ -372,7 +373,7 @@ Fill **title**, **description**, and **group quota**, then click **Add Topic**.
 **Accepted Groups** is the accepted mapping. From here you can:
 
 - email results,
-- type an **official group number** (unique per course; professors never see this field),
+- override the **official group number** if needed (assigned automatically when the group is formed; unique per course; professors never see this field),
 - **assign** an unplaced group onto a topic (the professor is not emailed; quotas still apply),
 - open **unassigned** students.
 
@@ -380,7 +381,7 @@ Fill **title**, **description**, and **group quota**, then click **Add Topic**.
 
 ![Figure 25. Accepted Groups.](figures/staff/accepted.png)
 
-*Figure 25. Accepted Groups. Type official group numbers here. Professors never see that field.*
+*Figure 25. Accepted Groups. Group numbers are assigned automatically; you can override them. Professors never see that field.*
 
 </div>
 
@@ -390,7 +391,7 @@ Students still see a saved group number; professors do not.
 
 ## 10. Academic Year (archives)
 
-Open **Academic Year** for snapshots by year. **Term** is its own column (Sem B / Summer). You can upload previous-years CSV/Excel; that does not create accounts.
+Open **Academic Year** for snapshots by year. **Term** is its own column (Sem B / Summer). You can upload a previous-years spreadsheet; that does not create accounts. To reverse an accidental live archive, use **Undo archive** on Stage Management — deleting a year here only removes stored history.
 
 <div class="shot">
 
@@ -400,13 +401,13 @@ Open **Academic Year** for snapshots by year. **Term** is its own column (Sem B 
 
 </div>
 
-Upload previous-years CSV/Excel from the upload page; that does not create accounts.
+Upload a previous-years spreadsheet from the upload page; that does not create accounts. **Download Sample** there is CSV, Excel, or OpenDocument.
 
 <div class="shot">
 
 ![Figure 27. Upload an archive.](figures/staff/archives-upload.png)
 
-*Figure 27. Archive upload. History only — live users are not changed.*
+*Figure 27. Archive upload. Choose the year and a spreadsheet file. History only — live users are not changed.*
 
 </div>
 

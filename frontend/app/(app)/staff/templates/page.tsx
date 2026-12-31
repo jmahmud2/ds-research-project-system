@@ -7,6 +7,7 @@ import { DeleteIconButton, EditIconButton } from "@/components/ActionIcons";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
 import { SearchField, ShowingLine } from "@/components/ListChrome";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 
@@ -17,6 +18,7 @@ export default function TemplatesPage() {
   const [rows, setRows] = useState<Template[]>([]);
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     setRows(await api<Template[]>("/api/email/templates"));
@@ -70,7 +72,14 @@ export default function TemplatesPage() {
                       <EditIconButton href={`/staff/templates/${template.id}/edit`} />
                       <DeleteIconButton
                         onClick={async () => {
-                          if (!confirm(`Delete template ${template.name}?`)) return;
+                          if (
+                            !(await confirm(`Delete template ${template.name}?`, {
+                              title: "Delete template?",
+                              confirmLabel: "Delete",
+                              confirmVariant: "danger",
+                            }))
+                          )
+                            return;
                           try {
                             await api(`/api/email/templates/${template.id}`, { method: "DELETE" });
                             await load();
@@ -88,6 +97,7 @@ export default function TemplatesPage() {
         </table>
       </ScrollTable>
       <ShowingLine count={filtered.length} />
+      {dialog}
     </div>
   );
 }

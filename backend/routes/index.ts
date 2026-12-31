@@ -45,7 +45,7 @@ apiRouter.get("/topics/window", requireAuth, requireRole("teacher"), asyncHandle
 apiRouter.get("/topics/export", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.exportTopics));
 apiRouter.post("/topics/visibility", requireAuth, requireRole("staff"), asyncHandler(topicController.setVisibility));
 apiRouter.post("/topics/delete", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.removeMany));
-apiRouter.post("/topics/import", requireAuth, requireRole("staff"), asyncHandler(topicController.importTopics));
+apiRouter.post("/topics/import", requireAuth, requireRole("staff"), upload.single("file"), asyncHandler(topicController.importTopics));
 apiRouter.get("/topics/:id", requireAuth, requireRole("staff", "teacher", "student"), asyncHandler(topicController.get));
 apiRouter.post("/topics", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.create));
 apiRouter.patch("/topics/:id", requireAuth, requireRole("staff", "teacher"), asyncHandler(topicController.update));
@@ -153,7 +153,8 @@ apiRouter.get("/stages/:id", requireAuth, requireRole("staff"), asyncHandler(win
 apiRouter.patch("/stages/:id", requireAuth, requireRole("staff"), asyncHandler(windowController.updateStage));
 apiRouter.get("/archives", requireAuth, requireRole("staff"), asyncHandler(archiveController.list));
 apiRouter.post("/archives", requireAuth, requireRole("staff"), asyncHandler(archiveController.create));
-apiRouter.post("/archives/import", requireAuth, requireRole("staff"), asyncHandler(archiveController.importHistorical));
+apiRouter.post("/archives/:id/undo", requireAuth, requireRole("staff"), asyncHandler(archiveController.undo));
+apiRouter.post("/archives/import", requireAuth, requireRole("staff"), upload.single("file"), asyncHandler(archiveController.importHistorical));
 apiRouter.get("/archives/:id/export", requireAuth, requireRole("staff"), asyncHandler(archiveController.exportRecords));
 apiRouter.get("/archives/:id/records", requireAuth, requireRole("staff"), asyncHandler(archiveController.records));
 apiRouter.get("/archives/:id", requireAuth, requireRole("staff"), asyncHandler(archiveController.get));

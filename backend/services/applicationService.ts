@@ -1,6 +1,7 @@
 /**
  * Group applications to faculty topics.
- * Only the leader applies. One topic per allocation round. Unaccepted groups wait for the next round.
+ * Only the leader applies. One live (pending or accepted) topic per allocation round.
+ * A rejected group may apply to a different topic in the same round; the rejected topic stays hidden.
  * Accept withdraws other waiting applications for those members and counts against the topic quota.
  * Students are emailed results after the accept/reject stage end date, not when a professor clicks Accept or Reject.
  * A staff placement is accepted immediately and does not email the professor.
@@ -16,6 +17,7 @@ import { wasRejectedFromTopic } from "../utils/quota.js";
 import { sameTopicAudience, wrongProgrammeMessage } from "../utils/topicAudience.js";
 import { quotaService } from "./quotaService.js";
 import { settingsService } from "./settingsService.js";
+import { termLabel } from "../utils/term.js";
 
 const userPublic = {
   select: {
@@ -28,6 +30,7 @@ const userPublic = {
     course: true,
     programme: true,
     department: true,
+    term: true,
   },
 } as const;
 
@@ -212,9 +215,20 @@ export const applicationService = {
     const round = await settingsService.getStartedRound();
     const group = await prisma.projectGroup.findFirst({
       where: { leaderId },
-      include: { members: true },
+      include: { leader: true, members: { include: { user: true } } },
     });
     if (!group) throw new AppError(400, "Form a group first. Only the group leader can apply.", "NO_GROUP");
+    const liveTerm = await settingsService.requireLiveTerm();
+    const offTerm = [group.leader, ...group.members.map((member) => member.user)].find(
+      (person) => person.term && person.term !== liveTerm,
+    );
+    if (offTerm) {
+      throw new AppError(
+        400,
+        `${offTerm.eid} is not on ${termLabel(liveTerm)}. Groups cannot apply across Sem B and Summer.`,
+        "WRONG_TERM",
+      );
+    }
     if (group.members.some((member) => member.inviteStatus !== "accepted")) {
       throw new AppError(
         400,
@@ -224,26 +238,22 @@ export const applicationService = {
     }
     const placed = await prisma.application.findFirst({ where: { groupId: group.id, status: "accepted" } });
     if (placed) throw new AppError(400, "Your group is already placed.", "ALREADY_PLACED");
-    const thisRound = await prisma.application.findFirst({
-      where: { groupId: group.id, round, status: { notIn: ["withdrawn"] } },
+    const liveThisRound = await prisma.application.findFirst({
+      where: { groupId: group.id, round, status: { in: ["pending", "accepted"] } },
     });
-    if (thisRound?.status === "pending") {
-      throw new AppError(
-        400,
-        "Your group already applied to a topic this round. Withdraw it first, or wait for the next round if it is rejected.",
-        "ALREADY_APPLIED",
-      );
+    if (liveThisRound?.status === "accepted") {
+      throw new AppError(400, "Your group is already placed.", "ALREADY_PLACED");
     }
-    if (thisRound?.status === "rejected") {
+    if (liveThisRound?.status === "pending") {
       throw new AppError(
         400,
-        "This application was not accepted. Your group can apply again in the next round.",
-        "WAIT_NEXT_ROUND",
+        "Your group already applied to a topic this round. Withdraw it first, or apply to another topic if it is rejected.",
+        "ALREADY_APPLIED",
       );
     }
     const memberIds = group.members.map((member) => member.userId);
     if (await wasRejectedFromTopic(topicId, memberIds)) {
-      throw new AppError(400, "Your group was rejected from that topic. It is not available in later rounds.", "TOPIC_REJECTED");
+      throw new AppError(400, "Your group was rejected from that topic. It is not available again.", "TOPIC_REJECTED");
     }
     const topic = await prisma.topic.findUnique({ where: { id: topicId }, include: { owner: true } });
     if (!topic || !topic.visibleToStudents) {
@@ -343,6 +353,17 @@ export const applicationService = {
       include: { members: { include: { user: userPublic } }, leader: userPublic },
     });
     if (!group) throw new AppError(404, "Group not found.", "NOT_FOUND");
+    const liveTerm = await settingsService.requireLiveTerm();
+    const offTerm = [group.leader, ...group.members.map((member) => member.user)].find(
+      (person) => person.term && person.term !== liveTerm,
+    );
+    if (offTerm) {
+      throw new AppError(
+        400,
+        `${offTerm.eid} is not on ${termLabel(liveTerm)}. Place leftover groups only in the live term.`,
+        "WRONG_TERM",
+      );
+    }
     const placed = await prisma.application.findFirst({ where: { groupId, status: "accepted" } });
     if (placed) throw new AppError(400, "This group is already placed.", "ALREADY_PLACED");
     const topic = await prisma.topic.findUnique({ where: { id: topicId } });

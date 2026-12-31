@@ -1,9 +1,10 @@
-/** User Management HTTP handlers. Staff-only. CSV import maps given-name and surname headings. */
+/** User Management HTTP handlers. Staff-only. Spreadsheet import maps given-name and surname headings. */
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { userService } from "../services/userService.js";
 import { AppError } from "../utils/errors.js";
-import { sendCsv, sendXlsx } from "../utils/export.js";
+import { sendTable } from "../utils/export.js";
+import { readSheet, SPREADSHEET_UPLOAD_HINT } from "../utils/spreadsheet.js";
 import {
   extraAttachmentsFromUploads,
   parseAddressList,
@@ -22,6 +23,7 @@ const createSchema = z.object({
   password: z.string().optional().nullable(),
   programme: z.string().optional().nullable(),
   course: z.string().optional().nullable(),
+  term: z.string().optional().nullable(),
 });
 
 export async function list(req: Request, res: Response) {
@@ -124,12 +126,16 @@ export async function supervisors(_req: Request, res: Response) {
 
 export async function importCsv(req: Request, res: Response) {
   const file = req.file;
-  const text = file ? file.buffer.toString("utf8") : typeof req.body?.csv === "string" ? req.body.csv : "";
-  if (!text.trim()) {
-    res.status(400).json({ error: "Upload a CSV file." });
+  let table: string[][];
+  if (file?.buffer?.length) {
+    table = await readSheet(file.buffer, file.originalname || "users.csv");
+  } else if (typeof req.body?.csv === "string" && req.body.csv.trim()) {
+    table = await readSheet(Buffer.from(req.body.csv, "utf8"), "users.csv");
+  } else {
+    res.status(400).json({ error: SPREADSHEET_UPLOAD_HINT });
     return;
   }
-  const rows = parseUserCsv(text);
+  const rows = parseUserTable(table);
   const result = await userService.importCsv(rows);
   res.json({ created: result.created.length, errors: result.failed.map((row) => `${row.eid}: ${row.reason}`), failed: result.failed });
 }
@@ -137,17 +143,12 @@ export async function importCsv(req: Request, res: Response) {
 export async function exportUsers(req: Request, res: Response) {
   const result = await userService.listUsers({ ...req.query, page: 1, pageSize: 500 });
   const { headers, rows } = userService.userExportRows(result.items);
-  if (req.query.format === "xlsx") {
-    await sendXlsx(res, "users.xlsx", "Users", headers, rows);
-    return;
-  }
-  sendCsv(res, "users.csv", headers, rows);
+  await sendTable(res, req.query.format, "users", "Users", headers, rows);
 }
 
-function parseUserCsv(text: string) {
-  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (lines.length < 2) return [];
-  const header = splitCsvLine(lines[0]).map((cell) => cell.trim().toLowerCase().replace(/[\s_]+/g, ""));
+function parseUserTable(table: string[][]) {
+  if (table.length < 2) return [];
+  const header = table[0].map((cell) => cell.trim().toLowerCase().replace(/[\s_]+/g, ""));
   const index = (aliases: string[]) => header.findIndex((cell) => aliases.includes(cell));
   const eidI = index(["eid", "cityueid", "login", "username"]);
   const sidI = index(["studentid", "sid", "studentno"]);
@@ -158,13 +159,13 @@ function parseUserCsv(text: string) {
   const passwordI = index(["password"]);
   const programmeI = index(["programme", "program"]);
   const courseI = index(["course", "coursecode"]);
+  const termI = index(["term", "offering", "semester"]);
   const departmentI = index(["department", "dept", "homedepartment"]);
   const rows = [];
-  for (const line of lines.slice(1)) {
-    const cells = splitCsvLine(line);
+  for (const cells of table.slice(1)) {
     rows.push({
       eid: cells[eidI] ?? "",
-      studentId: sidI >= 0 ? cells[sidI] : "",
+      studentId: sidI >= 0 ? cells[sidI] ?? "" : "",
       email: emailI >= 0 ? cells[emailI] ?? "" : "",
       firstName: givenI >= 0 ? cells[givenI] ?? "" : "",
       lastName: lastI >= 0 ? cells[lastI] ?? "" : "",
@@ -172,29 +173,9 @@ function parseUserCsv(text: string) {
       password: passwordI >= 0 ? cells[passwordI] : "",
       programme: programmeI >= 0 ? cells[programmeI] : "",
       course: courseI >= 0 ? cells[courseI] : "",
+      term: termI >= 0 ? cells[termI] : "",
       department: departmentI >= 0 ? cells[departmentI] : "",
     });
   }
   return rows;
-}
-
-function splitCsvLine(line: string) {
-  const out: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
-      quoted = !quoted;
-      continue;
-    }
-    if (ch === "," && !quoted) {
-      out.push(current.trim());
-      current = "";
-      continue;
-    }
-    current += ch;
-  }
-  out.push(current.trim());
-  return out;
 }

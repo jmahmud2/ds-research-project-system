@@ -12,6 +12,8 @@ import { assertProgrammeCoursePair } from "../utils/programmeCourse.js";
 import { normalizeLastName, personDisplayName } from "../utils/names.js";
 import { TemplateName } from "../utils/templateNames.js";
 import { notifyUser } from "./notify.js";
+import { settingsService } from "./settingsService.js";
+import { termLabel } from "../utils/term.js";
 
 export type GroupMemberInput = {
   eid: string;
@@ -60,6 +62,7 @@ const userPublic = {
     email: true,
     course: true,
     programme: true,
+    term: true,
   },
 } as const;
 
@@ -134,7 +137,8 @@ export const groupService = {
       include: { group: { include } },
     });
     if (!membership || membership.inviteStatus !== "accepted") return null;
-    return shapeGroup(membership.group);
+    const groupNumber = await this.ensureNumber(membership.group);
+    return shapeGroup({ ...membership.group, groupNumber });
   },
 
   async pendingInvites(userId: number) {
@@ -182,6 +186,42 @@ export const groupService = {
     return { accepted: false, group: null };
   },
 
+  /** Next unused integer for this course (1, 2, 3…). Non-numeric staff overrides are ignored when counting. */
+  async nextNumber(course: string) {
+    const rows = await prisma.projectGroup.findMany({
+      where: { course, groupNumber: { not: null } },
+      select: { groupNumber: true },
+    });
+    let max = 0;
+    for (const row of rows) {
+      const raw = (row.groupNumber ?? "").trim();
+      if (!/^\d+$/.test(raw)) continue;
+      const n = Number(raw);
+      if (n > max) max = n;
+    }
+    let candidate = String(max + 1);
+    while (await prisma.projectGroup.findFirst({ where: { course, groupNumber: candidate } })) {
+      candidate = String(Number(candidate) + 1);
+    }
+    return candidate;
+  },
+
+  async ensureNumber(group: { id: number; course: string; groupNumber: string | null }) {
+    if (group.groupNumber) return group.groupNumber;
+    const groupNumber = await this.nextNumber(group.course);
+    try {
+      await prisma.projectGroup.update({ where: { id: group.id }, data: { groupNumber } });
+      return groupNumber;
+    } catch (error) {
+      if (typeof error === "object" && error && "code" in error && error.code === "P2002") {
+        const retry = await this.nextNumber(group.course);
+        await prisma.projectGroup.update({ where: { id: group.id }, data: { groupNumber: retry } });
+        return retry;
+      }
+      throw error;
+    }
+  },
+
   /** Staff official group number. Unique per course. Empty string clears it. */
   async setNumber(groupId: number, raw: string) {
     const group = await prisma.projectGroup.findUnique({ where: { id: groupId } });
@@ -223,7 +263,12 @@ export const groupService = {
       include,
       orderBy: { name: "asc" },
     });
-    return rows.map(shapeGroup);
+    const numbered = [];
+    for (const row of rows) {
+      const groupNumber = await this.ensureNumber(row);
+      numbered.push(shapeGroup({ ...row, groupNumber }));
+    }
+    return numbered;
   },
 
   async create(leaderId: number, input: { name: string; members: GroupMemberInput[] }) {
@@ -233,6 +278,14 @@ export const groupService = {
     }
     if (!leader.course || !leader.programme) {
       throw new AppError(400, "Your programme and course are not set. Ask staff to record them.", "NO_COURSE");
+    }
+    const liveTerm = await settingsService.requireLiveTerm();
+    if (leader.term && leader.term !== liveTerm) {
+      throw new AppError(
+        400,
+        `Your account is not on ${termLabel(liveTerm)}. Form a group only in the live term.`,
+        "WRONG_TERM",
+      );
     }
     await assertProgrammeCoursePair(leader.programme, leader.course);
     const bounds = await groupBounds(leader.course);
@@ -284,6 +337,13 @@ export const groupService = {
           "PROGRAMME_MISMATCH",
         );
       }
+      if (user.term && user.term !== liveTerm) {
+        throw new AppError(
+          400,
+          `${user.eid} is not on ${termLabel(liveTerm)}. Every member must take the same term.`,
+          "WRONG_TERM",
+        );
+      }
       const membership = await prisma.groupMember.findUnique({ where: { userId: user.id } });
       if (membership) {
         throw new AppError(400, `${user.eid} is already in another group.`, "MEMBER_IN_GROUP");
@@ -297,9 +357,11 @@ export const groupService = {
       users.push(user);
     }
 
+    const groupNumber = await this.nextNumber(leader.course);
     const group = await prisma.projectGroup.create({
       data: {
         name,
+        groupNumber,
         leaderId,
         course: leader.course,
         programme: leader.programme,

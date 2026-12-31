@@ -6,6 +6,7 @@ import { DeleteIconButton } from "@/components/ActionIcons";
 import { SearchField, ShowingLine, filterBySearch } from "@/components/ListChrome";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button, Input } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { groupSizeLabel, type StudyProgramme } from "@/lib/programmes";
@@ -21,6 +22,7 @@ export default function ProgrammeManagementPage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [edits, setEdits] = useState<Record<number, { courseCode: string; groupMin: string; groupMax: string }>>({});
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const data = await api<{ programmes: StudyProgramme[] }>("/api/programmes");
@@ -211,8 +213,9 @@ export default function ProgrammeManagementPage() {
                           disabled={!dirty || busy}
                           onClick={async () => {
                             if (edit.courseCode !== row.courseCode) {
-                              const ok = confirm(
+                              const ok = await confirm(
                                 `Change ${row.name} from ${row.courseCode || "no course"} to ${edit.courseCode}? Students, topics, and groups on ${row.name} that still use the old code will be updated.`,
+                                { title: "Save programme?", confirmLabel: "Save" },
                               );
                               if (!ok) return;
                             }
@@ -247,7 +250,14 @@ export default function ProgrammeManagementPage() {
                         </Button>
                         <DeleteIconButton
                           onClick={async () => {
-                            if (!confirm(`Remove ${row.name}? Students must not still be on this programme.`)) return;
+                            if (
+                              !(await confirm(`Remove ${row.name}? Students must not still be on this programme.`, {
+                                title: "Remove programme?",
+                                confirmLabel: "Remove",
+                                confirmVariant: "danger",
+                              }))
+                            )
+                              return;
                             setError("");
                             setMessage("");
                             try {
@@ -269,6 +279,7 @@ export default function ProgrammeManagementPage() {
         </table>
       </ScrollTable>
       <ShowingLine count={filtered.length} />
+      {dialog}
     </div>
   );
 }

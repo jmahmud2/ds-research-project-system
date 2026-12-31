@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { EditIconButton } from "@/components/ActionIcons";
 import { PageCopyright, PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass } from "@/components/ScrollTable";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button, Select } from "@/components/ui";
 import { academicYearOptions, currentAcademicYear, formatAcademicYear } from "@/lib/academicYear";
 import { api, ApiError } from "@/lib/api";
@@ -31,6 +32,11 @@ type Snapshot = {
   pendingCount: number;
   acceptedCount: number;
   canArchive: boolean;
+  sessionEnded: boolean;
+  archiveBlockedReason: string | null;
+  canUndoArchive: boolean;
+  undoArchiveId: number | null;
+  undoArchiveLabel: string;
   quotasReady: boolean;
   missingQuotaNames: string[];
   hint: string;
@@ -75,6 +81,7 @@ export default function StagesPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useConfirm();
 
   async function load() {
     const next = await api<Snapshot>("/api/settings/windows");
@@ -123,10 +130,11 @@ export default function StagesPage() {
       <p className="mb-6 mt-1 text-sm text-slate-600">
         First set the academic year. Then allocate a group quota to every active professor on Supervision Quota. Enable a
         round to create its stages, set the dates, then start the round. Professors enter topics in the first round only.
-        Students may apply to one topic per round; a group that is not accepted waits for the next round. After a round
-        ends you can enable another round if some students still need a topic, or end the session. Ending the session
-        clears the round schedule and resets every professor’s allocated quota to 0 for this semester. Terms always run
-        Sem B, then Summer. Archive this term when you are finished: accepted groups are stored, students are removed, topics stay.
+        Students may apply to one live topic per round. A rejected group may apply to another topic in the same round
+        (the rejected topic stays hidden). Professors and students follow the stage dates; staff can enable or start the
+        next round, end the session, and archive without waiting for those dates. Ending the session clears the round
+        schedule and resets every professor’s allocated quota to 0 for this semester. Terms always run Sem B, then
+        Summer. Archive this term when you are finished: accepted groups are stored, students are removed, topics stay.
       </p>
       {data?.hint ? <p className="mb-4 text-sm text-slate-700">{data.hint}</p> : null}
       {message ? <p className="mb-4 text-sm text-emerald-700">{message}</p> : null}
@@ -184,9 +192,10 @@ export default function StagesPage() {
         }
         onEnd={async () => {
           if (
-            !confirm(
+            !(await confirm(
               "End this session? The round schedule will be cleared and every professor’s allocated quota is reset to 0 for this semester.",
-            )
+              { title: "End this session?", confirmLabel: "End session", confirmVariant: "danger" },
+            ))
           ) {
             return;
           }
@@ -213,7 +222,7 @@ export default function StagesPage() {
       <div className="mb-10">
         {data?.startedRound && data.startedRound > 0 && !data.canEnableNext && !data.canStartEnabled ? (
           <p className="text-sm text-slate-500">
-            Finish every stage in {roundTitle(data.startedRound)} before enabling the next round.
+            You can enable the next round now, or wait until {roundTitle(data.startedRound)} has ended.
           </p>
         ) : null}
         {data?.canStartEnabled && (data.enabledRound !== 1 || data.quotasReady) ? (
@@ -248,24 +257,29 @@ export default function StagesPage() {
             disabled={busy || !data?.canArchive}
             title={
               data?.canArchive
-                ? "Store accepted groups, keep topics, and keep quotas at 0."
-                : "End the session first. No round can be in progress. Waiting applications must be decided or withdrawn."
+                ? "Store accepted groups, keep topics, and keep quotas at 0. You can undo this until you add students or start the next session."
+                : (data?.archiveBlockedReason ?? "End the session first. Archive is only available after End Session.")
             }
             className="rounded-md bg-[#ef5b5b] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#e04848] disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={() => {
+            onClick={async () => {
+              const warning =
+                data?.term === "SEM_B"
+                  ? "Archive Sem B? Accepted groups are stored. All students are removed from User Management. Groups are cleared. Topics stay. Summer then opens; allocate quotas again, then upload the Summer students. You can undo this until you add students or start the next session."
+                  : "Archive Summer? Accepted groups are stored. All remaining students are removed from User Management. Groups are cleared. Topics stay. This academic year is then complete. You can undo this until you start a new academic year.";
               if (
-                !confirm(
-                  data?.term === "SEM_B"
-                    ? "Archive Sem B? Accepted groups are stored. All students are removed from User Management. Groups are cleared. Topics stay. Summer then opens; allocate quotas again, then upload the Summer students."
-                    : "Archive Summer? Accepted groups are stored. All remaining students are removed from User Management. Groups are cleared. Topics stay. This academic year is then complete.",
-                )
+                !(await confirm(warning, {
+                  title: "Archive this term?",
+                  confirmLabel: "Archive",
+                  confirmVariant: "danger",
+                  requireText: "ARCHIVE",
+                }))
               )
                 return;
               void run(
                 () => api("/api/archives", { method: "POST", body: "{}" }),
                 data?.term === "SEM_B"
-                  ? "Sem B is archived. Summer is now the current term. Allocate quotas again, then enable the first round."
-                  : "Summer is archived. This academic year is complete.",
+                  ? "Sem B is archived. Summer is now the current term. You can undo this archive until you add students or start the next session."
+                  : "Summer is archived. This academic year is complete. You can undo this archive until you start a new academic year.",
               );
             }}
           >
@@ -276,10 +290,35 @@ export default function StagesPage() {
           {data
             ? `${data.acceptedCount} accepted group${data.acceptedCount === 1 ? "" : "s"}, ${data.pendingCount} waiting.`
             : ""}{" "}
-          End the session (quota reset) before archiving. Empty terms can still be archived so the next one can open.
+          Archive is available only after you click End Session, and only if no applications are still waiting. Type
+          ARCHIVE to confirm. If you archive by mistake, use Undo archive before you add students or start the next
+          session.
         </p>
+        {data?.canUndoArchive && data.undoArchiveId ? (
+          <div className="mt-3">
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  !(await confirm(
+                    `Undo ${data.undoArchiveLabel}? Students, groups, and applications from that term are restored. The stored archive snapshot is removed.`,
+                    { title: "Undo archive?", confirmLabel: "Undo archive" },
+                  ))
+                )
+                  return;
+                void run(
+                  () => api(`/api/archives/${data.undoArchiveId}/undo`, { method: "POST", body: "{}" }),
+                  `${data.undoArchiveLabel} has been restored.`,
+                );
+              }}
+            >
+              Undo archive ({data.undoArchiveLabel})
+            </Button>
+          </div>
+        ) : null}
       </div>
       <PageCopyright />
+      {dialog}
     </div>
   );
 }
@@ -334,7 +373,7 @@ function RoundActions({
               ? "Every student already has a project, so another round is not needed"
               : !data?.yearReady
                 ? "Set the academic year first."
-                : "The next round can only be enabled after the current round has ended"
+                : "Set the academic year first, or every student already has a project"
         }
         className="rounded-md bg-[#5c5c5c] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#4a4a4a] disabled:cursor-not-allowed disabled:opacity-50"
         onClick={onEnable}
@@ -358,7 +397,7 @@ function RoundActions({
             ? data.allStudentsPlaced
               ? "Every student has a project. End this session."
               : "End this session, clear the round schedule, and reset quotas to 0"
-            : "End Session is available after the current round has ended, or after every student has a project"
+            : "Start a round before ending the session"
         }
         className="rounded-md bg-[#ef5b5b] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#e04848] disabled:cursor-not-allowed disabled:opacity-50"
         onClick={onEnd}

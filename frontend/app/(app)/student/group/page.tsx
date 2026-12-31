@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
 import { ScrollTable, tableClass, tableHeadClass } from "@/components/ScrollTable";
+import { useConfirm } from "@/components/ConfirmModal";
 import { Button, Input, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { normalizeLastName } from "@/lib/names";
@@ -42,6 +43,7 @@ function personFromMe(user: Me["user"]): Person {
 }
 
 export default function MyGroupPage() {
+  const { confirm, dialog } = useConfirm();
   const [group, setGroup] = useState<ProjectGroup | null>(null);
   const me = useSession();
   const [programmes, setProgrammes] = useState<StudyProgramme[]>([]);
@@ -191,7 +193,14 @@ export default function MyGroupPage() {
               className="mt-4"
               variant="danger"
               onClick={async () => {
-                if (!confirm("Remove this group? A waiting application is removed with it.")) return;
+                if (
+                  !(await confirm("Remove this group? A waiting application is removed with it.", {
+                    title: "Remove this group?",
+                    confirmLabel: "Remove group",
+                    confirmVariant: "danger",
+                  }))
+                )
+                  return;
                 setError("");
                 try {
                   await api(`/api/groups/${group.id}`, { method: "DELETE" });
@@ -257,6 +266,7 @@ export default function MyGroupPage() {
           </Button>
         </form>
       )}
+      {dialog}
     </div>
   );
 }

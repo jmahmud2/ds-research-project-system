@@ -4,9 +4,11 @@
 import { useState } from "react";
 import { FileDropZone, StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
+import { SampleDownloadButton } from "@/components/SampleDownloadButton";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { withBasePath } from "@/lib/basePath";
+import { isSpreadsheetFile, SPREADSHEET_ACCEPT, SPREADSHEET_HINT } from "@/lib/spreadsheet";
 
 const SAMPLE_CSV = `ownereid,programme,course,title,description,groupquota,remarks,visible
 jmahmud,MSDS,DSC6002,Hospital wait-time prediction,"Build a one-semester model of emergency-department wait times from public hospital statistics.",1,Groups should be comfortable with Python,hide
@@ -20,8 +22,8 @@ export default function UploadTopicsPage() {
   const [busy, setBusy] = useState(false);
 
   function assignFile(next: File | null) {
-    if (next && !next.name.toLowerCase().endsWith(".csv")) {
-      setError("Please choose a CSV file.");
+    if (next && !isSpreadsheetFile(next.name)) {
+      setError("Please choose a CSV, TSV, Excel (.xls / .xlsx), or OpenDocument (.ods) file.");
       setFile(null);
       return;
     }
@@ -32,16 +34,17 @@ export default function UploadTopicsPage() {
 
   async function upload() {
     if (!file) {
-      setError("Choose a CSV file first.");
+      setError("Choose a spreadsheet file first.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const csv = await file.text();
+      const body = new FormData();
+      body.set("file", file);
       const result = await api<{ created: number; errors: string[] }>("/api/topics/import", {
         method: "POST",
-        body: JSON.stringify({ csv }),
+        body,
       });
       const extra = result.errors.length ? ` ${result.errors.length} row(s) failed.` : "";
       setMessage(`${result.created} topic(s) imported.${extra}`);
@@ -54,27 +57,17 @@ export default function UploadTopicsPage() {
     }
   }
 
-  function downloadSample() {
-    const blob = new Blob([SAMPLE_CSV], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "sample-topics.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   return (
     <div className="max-w-5xl">
       <PageCrumb items={[{ href: "/staff/topics", label: "Topic Management" }, "Upload Topics"]} />
       <h1 className="text-2xl font-semibold">Upload Topics</h1>
       <p className="mb-5 mt-1 text-sm text-slate-600">
-        This page empowers you to import multiple topics into the system using a CSV file. For your convenience, a
+        This page empowers you to import multiple topics into the system using a CSV, TSV, Excel (.xls / .xlsx), or OpenDocument (.ods) file. For your convenience, a
         sample file can be downloaded by clicking the link provided. Owner EID must belong to a professor. Programme and
         course are required and must match Programme Management. Visible may be show or hide. Staff can import topics at
         any time, even when the topic-entry stage is closed.
       </p>
-      <FileDropZone file={file} onFile={assignFile} busy={busy} />
+      <FileDropZone file={file} onFile={assignFile} busy={busy} accept={SPREADSHEET_ACCEPT} hint={SPREADSHEET_HINT} />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button disabled={busy || !file} onClick={() => void upload()}>
           {busy ? "Uploading…" : "Upload"}
@@ -89,9 +82,7 @@ export default function UploadTopicsPage() {
         </Button>
       </div>
       <div className="mt-4">
-        <button type="button" className="text-sm text-[#0e7490] hover:underline" onClick={downloadSample}>
-          Download Sample CSV
-        </button>
+        <SampleDownloadButton csv={SAMPLE_CSV} filename="sample-topics" disabled={busy} />
       </div>
       {error ? (
         <div className="mt-3">

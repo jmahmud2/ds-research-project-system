@@ -4,9 +4,11 @@
 import { useState } from "react";
 import { FileDropZone, StatusNote } from "@/components/FileDropZone";
 import { PageCrumb } from "@/components/PageChrome";
+import { SampleDownloadButton } from "@/components/SampleDownloadButton";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { withBasePath } from "@/lib/basePath";
+import { isSpreadsheetFile, SPREADSHEET_ACCEPT, SPREADSHEET_HINT } from "@/lib/spreadsheet";
 
 const SAMPLE_CSV = `eid,studentid,givennames,surname,email,role,password,programme,course
 wklam2,50000021,Wai Keung,LAM,wklam2-c@my.cityu.edu.hk,student,,MSDS,DSC6002
@@ -23,8 +25,8 @@ export default function UploadUsersPage() {
   const [busy, setBusy] = useState(false);
 
   function assignFile(next: File | null) {
-    if (next && !next.name.toLowerCase().endsWith(".csv")) {
-      setError("Please choose a CSV file.");
+    if (next && !isSpreadsheetFile(next.name)) {
+      setError("Please choose a CSV, TSV, Excel (.xls / .xlsx), or OpenDocument (.ods) file.");
       setFile(null);
       return;
     }
@@ -36,7 +38,7 @@ export default function UploadUsersPage() {
 
   async function upload() {
     if (!file) {
-      setError("Choose a CSV file first.");
+      setError("Choose a spreadsheet file first.");
       return;
     }
     setBusy(true);
@@ -60,27 +62,18 @@ export default function UploadUsersPage() {
     }
   }
 
-  function downloadSample() {
-    const blob = new Blob([SAMPLE_CSV], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "sample-users.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   return (
     <div className="max-w-5xl">
       <PageCrumb items={[{ href: "/staff/users", label: "User Management" }, "Upload Users"]} />
       <h1 className="text-2xl font-semibold">Upload Users</h1>
       <p className="mb-5 mt-1 text-sm text-slate-600">
-        Import students from a CSV file. Columns: EID, Student ID, Given names, Surname, email, role, programme, course.
-        Programme must match Programme Management. Course must match the course locked to that programme.
+        Import students from a CSV, TSV, Excel (.xls / .xlsx), or OpenDocument (.ods) file. Columns: EID, Student ID, Given names, Surname, email, role, programme, course.
+        Programme must match Programme Management. Course must match the course locked to that programme. Term is not in
+        the file. It is recorded when you archive that wave. Import Summer students only after Sem B is archived.
         Leave password unused. The default is the Student ID for students and the EID for staff and professors. Each new
         account is emailed login details automatically. After a successful import you return to User Management.
       </p>
-      <FileDropZone file={file} onFile={assignFile} busy={busy} />
+      <FileDropZone file={file} onFile={assignFile} busy={busy} accept={SPREADSHEET_ACCEPT} hint={SPREADSHEET_HINT} />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button disabled={busy || !file} onClick={() => void upload()}>
           {busy ? "Uploading…" : "Upload"}
@@ -95,9 +88,7 @@ export default function UploadUsersPage() {
         </Button>
       </div>
       <div className="mt-4">
-        <button type="button" className="text-sm text-[#0e7490] hover:underline" onClick={downloadSample}>
-          Download Sample CSV
-        </button>
+        <SampleDownloadButton csv={SAMPLE_CSV} filename="sample-users" disabled={busy} />
       </div>
       {error ? (
         <div className="mt-3">

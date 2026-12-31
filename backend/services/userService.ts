@@ -1,9 +1,10 @@
 /**
  * User Management: create, import, update, and delete staff, professors, and students.
  * Students store a programme name and a course code locked together on Programme Management.
+ * Term is stamped at archive, not when the account is added.
  * Default password is SID for students and EID for staff/professors. No complexity rules.
  */
-import type { Prisma, Role } from "@prisma/client";
+import type { Prisma, Role, Term } from "@prisma/client";
 import { prisma } from "../database/index.js";
 import { AppError } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
@@ -15,6 +16,7 @@ import { courseService } from "./courseService.js";
 import { programmeService } from "./programmeService.js";
 import { defaultPasswordFor, hashPassword } from "../utils/password.js";
 import { parseSort } from "../utils/sort.js";
+import { parseTerm, termLabel } from "../utils/term.js";
 import { resolveTemplateName, TemplateName } from "../utils/templateNames.js";
 
 const USER_SORT = [
@@ -27,6 +29,7 @@ const USER_SORT = [
   "department",
   "programme",
   "course",
+  "term",
   "createdAt",
   "lastAccess",
 ];
@@ -47,6 +50,7 @@ function publicUser(user: {
   department: string;
   programme: string | null;
   course: string | null;
+  term?: Term | null;
   createdAt: Date;
   lastAccess: Date | null;
 }) {
@@ -62,6 +66,8 @@ function publicUser(user: {
     department: user.department,
     programme: user.programme,
     course: user.course,
+    term: user.term ?? null,
+    termLabel: termLabel(user.term),
     createdAt: user.createdAt.toISOString(),
     lastAccess: user.lastAccess ? user.lastAccess.toISOString() : null,
   };
@@ -154,6 +160,8 @@ export const userService = {
     if (programmeFilter) and.push({ programme: programmeFilter });
     const courseFilter = typeof query.course === "string" ? query.course.trim() : "";
     if (courseFilter) and.push({ course: courseFilter });
+    const termFilter = parseTermFilter(typeof query.term === "string" ? query.term : "");
+    if (termFilter) and.push({ term: termFilter });
     const where = and.length ? { AND: and } : {};
     const [users, total] = await prisma.$transaction([
       prisma.user.findMany({
@@ -169,7 +177,7 @@ export const userService = {
 
   userExportRows(users: ReturnType<typeof publicUser>[]) {
     return {
-      headers: ["EID", "Student ID", "Name", "Email", "Role", "Programme", "Course"],
+      headers: ["EID", "Student ID", "Name", "Email", "Role", "Programme", "Course", "Term"],
       rows: users.map((u) => [
         u.eid,
         u.studentId,
@@ -178,6 +186,7 @@ export const userService = {
         u.role,
         u.programme,
         u.course,
+        u.termLabel,
       ]),
     };
   },
@@ -194,6 +203,7 @@ export const userService = {
     password?: string | null;
     programme?: string | null;
     course?: string | null;
+    term?: string | null;
     sendMail?: boolean;
   }) {
     const eid = input.eid.trim();
@@ -218,14 +228,11 @@ export const userService = {
         department: departmentForRole(input.role),
         programme,
         course,
+        term: null,
         passwordHash: await hashPassword(password),
       },
     });
-    if (input.sendMail === false) {
-      void sendAccountMail(user, password);
-    } else {
-      await sendAccountMail(user, password);
-    }
+    void sendAccountMail(user, password);
     return publicUser(user);
   },
 
@@ -241,6 +248,7 @@ export const userService = {
     password?: string;
     programme?: string;
     course?: string;
+    term?: string;
   }[]) {
     const failed: { eid: string; reason: string }[] = [];
     const created: ReturnType<typeof publicUser>[] = [];
@@ -259,6 +267,7 @@ export const userService = {
             password: row.password,
             programme: role === "student" ? row.programme : null,
             course: role === "student" ? row.course : null,
+            term: role === "student" ? row.term : null,
             sendMail: false,
           }),
         );
@@ -291,6 +300,7 @@ export const userService = {
       password?: string | null;
       programme?: string | null;
       course?: string | null;
+      term?: string | null;
     },
   ) {
     const existing = await prisma.user.findUnique({ where: { id } });
@@ -332,6 +342,7 @@ export const userService = {
         department: departmentForRole(nextRole),
         programme,
         course,
+        term: nextRole === "student" ? existing.term : null,
         ...(password
           ? { passwordHash: await hashPassword(password), mustChangePassword: false }
           : {}),
@@ -479,6 +490,10 @@ function parseRoleFilter(value: string): Role | null {
   if (raw === "teacher" || raw === "professor") return "teacher";
   if (raw === "student") return "student";
   return null;
+}
+
+function parseTermFilter(value: string): Term | null {
+  return parseTerm(value);
 }
 
 async function assertNotInLiveWork(userId: number) {

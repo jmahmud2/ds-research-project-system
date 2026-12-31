@@ -1,6 +1,6 @@
 "use client";
 
-/** CSV/Excel drop target. Teal dashed border so it stays visible in dark theme. */
+/** Spreadsheet drop target. Teal dashed border so it stays visible in dark theme. */
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 

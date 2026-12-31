@@ -63,6 +63,7 @@ model User {
   programme          String?   @db.VarChar(64)
   /// Course code from StudyCourse, locked to the student’s programme.
   course             String?   @db.VarChar(32)
+  /// Sem B or Summer, stamped when this student is archived. Empty while they are in the live term.
   mustChangePassword Boolean   @default(false)
   lastAccess         DateTime?
   createdAt          DateTime  @default(now())
@@ -165,7 +166,7 @@ model Topic {
 model ProjectGroup {
   id          Int     @id @default(autoincrement())
   name        String  @db.VarChar(128)
-  /// Official number assigned by staff (unique per course). Empty until staff enter it.
+  /// Official number unique per course. Assigned automatically when the group is formed; staff may override it.
   groupNumber String? @db.VarChar(32)
   leaderId    Int
   course      String  @db.VarChar(32)
@@ -181,6 +182,7 @@ model ProjectGroup {
 }
 
 /// One live membership per student. `@@unique([userId])` blocks a second group.
+model GroupMember {
   id           Int               @id @default(autoincrement())
   groupId      Int
   userId       Int
@@ -215,6 +217,7 @@ model Application {
 }
 
 /// Seeded on API start. `name` must stay as seeded so notify() can find it.
+model EmailTemplate {
   id      Int    @id @default(autoincrement())
   name    String @unique @db.VarChar(64)
   subject String @db.VarChar(255)
@@ -222,6 +225,7 @@ model Application {
 }
 
 /// Outgoing mail history for staff Email Log.
+model EmailLog {
   id           Int         @id @default(autoincrement())
   toEmail      String      @db.VarChar(255)
   studentEid   String?     @db.VarChar(64)
@@ -237,6 +241,7 @@ model Application {
 }
 
 /// Express session store (Prisma). `viewRole` lives in the session JSON, not a column.
+model Session {
   id        String   @id @db.VarChar(191)
   data      String   @db.LongText
   expiresAt DateTime
@@ -263,6 +268,8 @@ model Archive {
   academicYear String          @db.VarChar(16)
   term         Term
   createdAt    DateTime        @default(now())
+  /// Live matching snapshot so staff can undo an accidental archive. Empty on uploaded history.
+  rollbackJson String?         @db.LongText
   records      ArchiveRecord[]
 
   @@unique([academicYear, term])
